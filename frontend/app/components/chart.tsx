@@ -1,17 +1,18 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { CandlestickSeries, ColorType, createChart, HistogramSeries, LineSeries, type UTCTimestamp } from "lightweight-charts";
+import { CandlestickSeries, ColorType, createChart, HistogramSeries, LineSeries, type IChartApi, type ISeriesApi, type UTCTimestamp } from "lightweight-charts";
 import type { Market, Point } from "./types";
 
 const seconds = (time: number) => Math.floor(time / 1000) as UTCTimestamp;
 const colors = ["#53a8fc", "#c394ff", "#eab66d"];
 
-export function Chart({ bars, curves, samples, height = 280, title }: {
+export function Chart({ bars, curves, samples, cursorMs, height = 280, title }: {
   bars?: Market[]; curves?: { name: string; points: Point[]; value: (point: Point) => number | null }[];
-  samples?: { time_ms: number; value: number }[]; height?: number; title: string;
+  samples?: { time_ms: number; value: number }[]; cursorMs?: number; height?: number; title: string;
 }) {
   const node = useRef<HTMLDivElement>(null);
+  const replay = useRef<{ chart: IChartApi; line: ISeriesApi<"Line"> } | null>(null);
   useEffect(() => {
     if (!node.current) return;
     const chart = createChart(node.current, {
@@ -36,6 +37,7 @@ export function Chart({ bars, curves, samples, height = 280, title }: {
     }
     if (samples?.length) {
       const line = chart.addSeries(LineSeries, { color: colors[0], lineWidth: 2, title: "Price" });
+      replay.current = { chart, line };
       line.setData([...new Map(samples.map(sample => {
         const time = seconds(sample.time_ms);
         return [time, { time, value: sample.value }];
@@ -50,7 +52,14 @@ export function Chart({ bars, curves, samples, height = 280, title }: {
       series.setData([...new Map(values.map(value => [value.time, value])).values()]);
     });
     chart.timeScale().fitContent();
-    return () => chart.remove();
+    return () => { replay.current = null; chart.remove(); };
   }, [bars, curves, height, samples]);
+  useEffect(() => {
+    const view = replay.current;
+    if (!view || cursorMs === undefined || !samples?.length) return;
+    const point = samples.findLast(sample => sample.time_ms <= cursorMs);
+    if (point) view.chart.setCrosshairPosition(point.value, seconds(point.time_ms), view.line);
+    else view.chart.clearCrosshairPosition();
+  }, [cursorMs, height, samples]);
   return <div ref={node} role="img" aria-label={title} style={{ height }} />;
 }

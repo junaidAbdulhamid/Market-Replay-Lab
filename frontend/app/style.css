@@ -91,3 +91,18 @@ li { margin-block: 4px; }
 }
 .code-keyword { color: #dab1ff; }
 .code-string { color: #89d8bb; }
+.source-line { display: block; min-height: 1.55em; }
+.line-number { display: inline-block; color: #8295af; width: 3ch; margin-right: 1.5ch; text-align: right; user-select: none; }
+.price-ladder { table-layout: fixed; }
+.price-ladder th { text-align: center; }
+.price-ladder th[scope="row"] { background: #182d48; color: #d7e8ff; font: 650 13px ui-monospace, monospace; width: 24%; }
+.price-ladder td { height: 28px; padding-inline: 8px; }
+.depth-bid, .depth-ask { display: flex; align-items: center; gap: 8px; }
+.depth-bid { color: #6ee7b7; }
+.depth-ask { color: #fda4af; }
+.depth-bid meter, .depth-ask meter { flex: 1; min-width: 0; height: 12px; }
+.depth-bid meter { transform: scaleX(-1); }
+.depth-bid meter::-webkit-meter-optimum-value { background: #34a887; }
+.depth-ask meter::-webkit-meter-optimum-value { background: #c96779; }
+.risk-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr)); }
+.risk-grid section { display: grid; align-content: start; gap: 6px; }

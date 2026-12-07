@@ -12,10 +12,13 @@ const workspace = ["Market Data", "Strategy Studio", "Backtesting", "Analytics",
 type Workspace = typeof workspace[number];
 
 function PythonSource({ source }: { source: string }) {
-  const tokens = source.split(/(\b(?:class|def|if|return|for|in|and|or|not|else|None|pass)\b|"[^"\n]*")/g);
-  return <pre><code>{tokens.map((token, index) => index % 2
-    ? <span key={index} className={token.startsWith('"') ? "code-string" : "code-keyword"}>{token}</span>
-    : token)}</code></pre>;
+  return <pre className="source-list"><code>{source.trimEnd().split("\n").map((line, row) => (
+    <span className="source-line" key={row}><span className="line-number" aria-hidden="true">{row + 1}</span>
+      {line.split(/(\b(?:class|def|if|return|for|in|and|or|not|else|None|pass)\b|"[^"]*")/g).map((token, index) => index % 2
+        ? <span key={index} className={token.startsWith('"') ? "code-string" : "code-keyword"}>{token}</span>
+        : token)}
+    </span>
+  ))}</code></pre>;
 }
 
 function StrategyStudio({ catalog, selected, select, configure, values, openBacktest, run }: {

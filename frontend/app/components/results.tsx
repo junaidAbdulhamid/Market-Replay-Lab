@@ -153,22 +153,20 @@ export function ReplayView({ result, initialTime, exchangeOnly = false }: { resu
     const timer = window.setTimeout(() => setStep(step + 1), 500 / speed);
     return () => window.clearTimeout(timer);
   }, [playing, speed, events.length, step]);
-  const quoteSide = (side: "bid" | "ask") => {
-    const size = quote ? available(side) : undefined;
-    return <tr><td>{side}</td><td>{quote ? cash(quote[side]!) : "Unavailable"}</td>
-      <td>{size ?? "—"}</td><td><meter value={size ?? 0} max={Math.max(1, quote?.ask_size ?? 0, quote?.bid_size ?? 0)} /></td></tr>;
-  };
+  const depth = Math.max(1, available("ask"), available("bid"));
+  const levels = quote && quote.ask !== undefined && quote.bid !== undefined
+    ? [...new Set([quote.ask, quote.bid])] : [];
   const arrived = result.orders.filter(order => order.submitted_ms <= (active?.time_ms ?? 0) &&
     !order.history.some(([time, state]) => state === "working" && time <= active.time_ms) &&
     !order.reason && !order.history.some(([time, state]) => ["expired", "cancelled"].includes(state) && time <= active.time_ms));
-  const price = useMemo(() => events.flatMap(event => {
+  const price = useMemo(() => events.filter(event => event.kind === "quote" || event.kind === "bar" || event.kind === "trade").flatMap(event => {
     if (event.symbol !== current) return [];
     const cents = event.kind === "quote" && event.ask !== undefined && event.bid !== undefined
       ? (event.ask + event.bid) / 2 : event.close;
     return cents ? [{ time_ms: event.time_ms, value: cents / 100 }] : [];
   }), [events, current]);
   return <>
-    {!exchangeOnly && <section><h2>{current} market price</h2><Chart samples={price} title={current + " replay market price"} height={230} /></section>}
+    {!exchangeOnly && <section><h2>{current} market price</h2><Chart samples={price} title={current + " replay market price"} cursorMs={active?.time_ms} height={310} /></section>}
     <div className="toolbar">
       <button onClick={() => setPlaying(!playing)} disabled={step >= events.length - 1}>{playing && step < events.length - 1 ? "Pause" : "Play"}</button>
       <button onClick={() => { setPlaying(false); setStep(0); }}>Reset</button>
@@ -183,8 +181,14 @@ export function ReplayView({ result, initialTime, exchangeOnly = false }: { resu
     <div className="split">
       <section><div className="panel-head"><h2>Top of book</h2><select aria-label="Exchange instrument" value={current} onChange={e => setSymbol(e.target.value)}>
         {symbols.map(value => <option key={value}>{value}</option>)}</select></div>
-        <table><thead><tr><th>Side</th><th>Price</th><th>Available shares</th><th>Liquidity</th></tr></thead>
-          <tbody>{quoteSide("ask")}{quoteSide("bid")}</tbody></table>
+        {levels.length ? <table className="price-ladder" aria-label="Bid and ask price ladder">
+          <thead><tr><th scope="col">Bid liquidity</th><th scope="col">Price</th><th scope="col">Ask liquidity</th></tr></thead>
+          <tbody>{levels.map(price => <tr key={price}>
+            <td>{price === quote.bid && <div className="depth-bid"><meter aria-label="Bid shares" value={available("bid")} max={depth} /><strong>{available("bid")}</strong></div>}</td>
+            <th scope="row">{cash(price)}</th>
+            <td>{price === quote.ask && <div className="depth-ask"><strong>{available("ask")}</strong><meter aria-label="Ask shares" value={available("ask")} max={depth} /></div>}</td>
+          </tr>)}</tbody>
+        </table> : <p>No quote for this instrument at the selected event.</p>}
         <h3>Pending arrivals</h3>{arrived.length ? <ul>{arrived.map(order => <li key={order.id}>{order.id} · {order.quantity} shares</li>)}</ul> : <p>No pending arrivals.</p>}
       </section>
       <section><h2>{exchangeOnly ? "Recent fills" : "Event history"}</h2>
@@ -207,7 +211,7 @@ export function RiskView({ run, onReplay, stop }: { run: Run; onReplay: (time: n
         onChange={event => { if (event.target.value) setStopTime(new Date(event.target.value + "Z").getTime()); }} /></label>
       <button className="danger" onClick={() => stop(Math.max(run.config.start_ms, Math.min(stopTime, run.config.end_ms)))}>Emergency stop rerun</button></div></div>
     <p>The rerun blocks new orders and cancels open orders at the selected simulated time.</p>
-    <div className="metrics">{limits.map(([key, value]) => {
+    <div className="metrics risk-grid">{limits.map(([key, value]) => {
       const observed = result.risk?.[key];
       const limit = Number(value);
       const format = (amount: number) => key.endsWith("_cents") ? cash(amount) :
