@@ -1,5 +1,7 @@
 """The original single-order demo, reconstructed from the project specification."""
 
+from .exchange import Exchange, Quote
+from .orders import Intent, OrderBook
 from .replay import Priority, Replay
 
 LIMIT_CENTS = 5_000
@@ -12,20 +14,24 @@ def run_fixture(quantity: int, latency_ms: int) -> dict:
     replay = Replay()
     for time, price, size in QUOTES:
         replay.schedule(time, Priority.MARKET, "quote", {"price_cents": price, "size": size})
-    replay.schedule(latency_ms, Priority.ARRIVAL, "arrival", {"quantity": quantity})
+    book = OrderBook(replay, Exchange())
+    order = book.submit(Intent("fixture-1", "SIM", "buy", quantity, LIMIT_CENTS, "ioc"), latency_ms)
     history = [{"time_ms": 0, "kind": "submission", "quantity": quantity}]
-    price = size = filled = cost = 0
     for event in replay:
-        history.append({"time_ms": event.time, "kind": event.kind, **event.data})
         if event.kind == "quote":
             price, size = event.data["price_cents"], event.data["size"]
-        elif price <= LIMIT_CENTS:
-            filled = min(size, quantity)
-            cost = filled * price
-            history.append({
-                "time_ms": event.time, "kind": "fill",
-                "quantity": filled, "price_cents": price,
-            })
+            book.update_quote("SIM", Quote(price, price, 0, size))
+            history.append({"time_ms": event.time, "kind": "quote", **event.data})
+        else:
+            history.append({"time_ms": event.time, "kind": "arrival", "quantity": quantity})
+            book.arrive(event.data)
+            for fill in order.fills:
+                history.append({
+                    "time_ms": fill.time_ms, "kind": "fill",
+                    "quantity": fill.quantity, "price_cents": fill.price_cents,
+                })
+    filled = quantity - order.remaining
+    cost = sum(fill.quantity * fill.price_cents for fill in order.fills)
     return {
         "quantity": quantity, "latency_ms": latency_ms, "filled": filled,
         "unfilled": quantity - filled, "cost_cents": cost, "history": history,
