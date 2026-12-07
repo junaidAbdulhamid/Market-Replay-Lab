@@ -15,6 +15,7 @@ export type Strategy = {
 };
 
 export type RunConfig = {
+  engine_version?: string;
   dataset_id: string; symbols: string[]; start_ms: number; end_ms: number; strategy: string;
   strategy_version: string; short: number; long: number; threshold_bps: number; quantity: number;
   capital_cents: number; latency_ms: number; fee_cents: number; slippage_cents: number;
@@ -36,7 +37,7 @@ export type Order = {
 export type ReplayEvent = {
   time_ms: number; kind: string; symbol?: string; order_id?: string; reason?: string;
   bid?: number; ask?: number; bid_size?: number; ask_size?: number;
-  close?: number; quantity?: number; price_cents?: number;
+  close?: number; quantity?: number; price_cents?: number; side?: string;
 };
 
 export type Point = {
@@ -47,7 +48,8 @@ export type Point = {
 export type Result = {
   orders: Order[]; events: ReplayEvent[]; curve: Point[];
   positions: Record<string, { quantity: number; basis_cents: number; mark_cents: number }>;
-  metrics: Record<string, number | null | number[]>;
+  metrics: Record<string, number | null | number[] | { month: string; return: number }[]>;
+  risk?: Record<string, number>;
 };
 
 export type Run = { id: string; status: string; progress: number; error: string | null; config: RunConfig; result?: Result | null };

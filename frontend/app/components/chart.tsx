@@ -7,9 +7,9 @@ import type { Market, Point } from "./types";
 const seconds = (time: number) => Math.floor(time / 1000) as UTCTimestamp;
 const colors = ["#53a8fc", "#c394ff", "#eab66d"];
 
-export function Chart({ bars, curves, height = 280, title }: {
+export function Chart({ bars, curves, samples, height = 280, title }: {
   bars?: Market[]; curves?: { name: string; points: Point[]; value: (point: Point) => number | null }[];
-  height?: number; title: string;
+  samples?: { time_ms: number; value: number }[]; height?: number; title: string;
 }) {
   const node = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -34,6 +34,13 @@ export function Chart({ bars, curves, height = 280, title }: {
       volume.setData(points.map(bar => ({ time: seconds(bar.time_ms), value: bar.size,
         color: bar.close >= bar.open ? "#245c54" : "#713a4d" })));
     }
+    if (samples?.length) {
+      const line = chart.addSeries(LineSeries, { color: colors[0], lineWidth: 2, title: "Price" });
+      line.setData([...new Map(samples.map(sample => {
+        const time = seconds(sample.time_ms);
+        return [time, { time, value: sample.value }];
+      })).values()]);
+    }
     curves?.forEach((curve, index) => {
       const series = chart.addSeries(LineSeries, { color: colors[index], title: curve.name, lineWidth: 2 });
       const values = curve.points.flatMap(point => {
@@ -44,6 +51,6 @@ export function Chart({ bars, curves, height = 280, title }: {
     });
     chart.timeScale().fitContent();
     return () => chart.remove();
-  }, [bars, curves, height]);
+  }, [bars, curves, height, samples]);
   return <div ref={node} role="img" aria-label={title} style={{ height }} />;
 }

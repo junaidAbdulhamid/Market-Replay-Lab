@@ -7,7 +7,7 @@ import { cash, label, percentage, timestamp, type Order, type ReplayEvent, type 
 const percentMetrics = new Set(["total_return", "annualized_return", "max_drawdown", "win_rate", "fill_rate",
   "completion_rate", "rejection_rate", "partial_fill_frequency", "benchmark_return", "relative_return"]);
 
-export function metric(key: string, value: number | null | number[]) {
+export function metric(key: string, value: Result["metrics"][string]) {
   if (value === null || Array.isArray(value)) return "Unavailable";
   if (percentMetrics.has(key)) return percentage(value);
   if (key.endsWith("_cents")) return cash(value);
@@ -25,6 +25,7 @@ export function Analytics({ run }: { run: Run }) {
   const drawdown = useMemo(() => [{ name: "Drawdown %", points: curve,
     value: (point: Result["curve"][number]) => -point.drawdown * 100 }], [curve]);
   const daily = result.metrics.daily_returns as number[];
+  const monthly = result.metrics.monthly_returns as { month: string; return: number }[] | undefined;
   const buckets = [-0.05, -0.02, -0.01, 0, 0.01, 0.02, 0.05];
   const counts = buckets.map(() => 0).concat(0);
   daily.forEach(value => { const i = buckets.findIndex(bound => value < bound); counts[i < 0 ? counts.length - 1 : i]++; });
@@ -42,6 +43,17 @@ export function Analytics({ run }: { run: Run }) {
           <meter value={count} max={Math.max(...counts, 1)} /> <span>{count}</span></li>)}</ul> :
           <p>Daily return distribution needs more than one UTC day.</p>}
       </section>
+    </div>
+    <div className="split">
+      <section><h2>Monthly returns</h2>{monthly?.length ? <div className="table-scroll"><table>
+        <thead><tr><th>UTC month</th><th>Return</th></tr></thead>
+        <tbody>{monthly.map(period => <tr key={period.month}><td>{period.month}</td><td>{percentage(period.return)}</td></tr>)}</tbody>
+      </table></div> : <p>Monthly returns unavailable.</p>}</section>
+      <section><h2>Execution costs</h2><dl className="details">
+        <dt>Transaction fees</dt><dd>{metric("fees_cents", result.metrics.fees_cents)}</dd>
+        <dt>Modeled slippage</dt><dd>{metric("slippage_cents", result.metrics.slippage_cents)}</dd>
+        <dt>Mean fill latency</dt><dd>{metric("mean_execution_latency_ms", result.metrics.mean_execution_latency_ms)}</dd>
+      </dl></section>
     </div>
     <section><h2>Performance and execution metrics</h2><dl className="details">
       {Object.entries(result.metrics).filter(([, value]) => !Array.isArray(value)).map(([key, value]) =>
@@ -128,26 +140,37 @@ export function ReplayView({ result, initialTime, exchangeOnly = false }: { resu
   const symbols = [...new Set(events.flatMap(event => event.symbol ? [event.symbol] : []))];
   const current = symbols.includes(symbol) ? symbol : symbols[0];
   const active = events[step];
-  const quote = events.slice(0, step + 1).findLast(event => event.symbol === current && event.kind === "quote");
+  const visible = events.slice(0, step + 1);
+  const quoteIndex = visible.findLastIndex(event => event.symbol === current && event.kind === "quote");
+  const quote = visible[quoteIndex];
+  const used = visible.slice(quoteIndex + 1).filter(event => event.kind === "fill" && event.symbol === current);
+  const available = (side: "bid" | "ask") => Math.max(0, (quote?.[`${side}_size`] ?? 0) -
+    used.filter(event => event.side === (side === "ask" ? "buy" : "sell"))
+      .reduce((sum, event) => sum + (event.quantity ?? 0), 0));
   useEffect(() => {
     if (!playing) return;
-    const timer = window.setInterval(() => setStep(previous => Math.min(previous + 1, events.length - 1)), 500 / speed);
-    return () => window.clearInterval(timer);
-  }, [playing, speed, events.length]);
+    if (step >= events.length - 1) return;
+    const timer = window.setTimeout(() => setStep(step + 1), 500 / speed);
+    return () => window.clearTimeout(timer);
+  }, [playing, speed, events.length, step]);
   const quoteSide = (side: "bid" | "ask") => {
-    const size = quote?.[`${side}_size`];
+    const size = quote ? available(side) : undefined;
     return <tr><td>{side}</td><td>{quote ? cash(quote[side]!) : "Unavailable"}</td>
       <td>{size ?? "—"}</td><td><meter value={size ?? 0} max={Math.max(1, quote?.ask_size ?? 0, quote?.bid_size ?? 0)} /></td></tr>;
   };
   const arrived = result.orders.filter(order => order.submitted_ms <= (active?.time_ms ?? 0) &&
     !order.history.some(([time, state]) => state === "working" && time <= active.time_ms) &&
     !order.reason && !order.history.some(([time, state]) => ["expired", "cancelled"].includes(state) && time <= active.time_ms));
-  const chart = useMemo(() => [{ name: "Equity", points: result.curve,
-    value: (point: Result["curve"][number]) => point.equity_cents / 100 }], [result.curve]);
+  const price = useMemo(() => events.flatMap(event => {
+    if (event.symbol !== current) return [];
+    const cents = event.kind === "quote" && event.ask !== undefined && event.bid !== undefined
+      ? (event.ask + event.bid) / 2 : event.close;
+    return cents ? [{ time_ms: event.time_ms, value: cents / 100 }] : [];
+  }), [events, current]);
   return <>
-    {!exchangeOnly && <section><h2>Replay equity</h2><Chart curves={chart} title="Replay equity over time" height={180} /></section>}
+    {!exchangeOnly && <section><h2>{current} market price</h2><Chart samples={price} title={current + " replay market price"} height={230} /></section>}
     <div className="toolbar">
-      <button onClick={() => setPlaying(!playing)} disabled={step >= events.length - 1 && !playing}>{playing ? "Pause" : "Play"}</button>
+      <button onClick={() => setPlaying(!playing)} disabled={step >= events.length - 1}>{playing && step < events.length - 1 ? "Pause" : "Play"}</button>
       <button onClick={() => { setPlaying(false); setStep(0); }}>Reset</button>
       <button disabled={step <= 0} onClick={() => setStep(step - 1)}>Previous</button>
       <button disabled={step >= events.length - 1} onClick={() => setStep(step + 1)}>Step</button>
@@ -160,7 +183,7 @@ export function ReplayView({ result, initialTime, exchangeOnly = false }: { resu
     <div className="split">
       <section><div className="panel-head"><h2>Top of book</h2><select aria-label="Exchange instrument" value={current} onChange={e => setSymbol(e.target.value)}>
         {symbols.map(value => <option key={value}>{value}</option>)}</select></div>
-        <table><thead><tr><th>Side</th><th>Price</th><th>Quoted shares</th><th>Liquidity</th></tr></thead>
+        <table><thead><tr><th>Side</th><th>Price</th><th>Available shares</th><th>Liquidity</th></tr></thead>
           <tbody>{quoteSide("ask")}{quoteSide("bid")}</tbody></table>
         <h3>Pending arrivals</h3>{arrived.length ? <ul>{arrived.map(order => <li key={order.id}>{order.id} · {order.quantity} shares</li>)}</ul> : <p>No pending arrivals.</p>}
       </section>
@@ -184,8 +207,18 @@ export function RiskView({ run, onReplay, stop }: { run: Run; onReplay: (time: n
         onChange={event => { if (event.target.value) setStopTime(new Date(event.target.value + "Z").getTime()); }} /></label>
       <button className="danger" onClick={() => stop(Math.max(run.config.start_ms, Math.min(stopTime, run.config.end_ms)))}>Emergency stop rerun</button></div></div>
     <p>The rerun blocks new orders and cancels open orders at the selected simulated time.</p>
-    <div className="metrics">{limits.map(([key, value]) => <section key={key}><small>{label(key)}</small><strong>{key.endsWith("_cents") ? cash(value as number) :
-      key.endsWith("_bps") ? percentage(Number(value) / 10000) : String(value)}</strong></section>)}</div>
+    <div className="metrics">{limits.map(([key, value]) => {
+      const observed = result.risk?.[key];
+      const limit = Number(value);
+      const format = (amount: number) => key.endsWith("_cents") ? cash(amount) :
+        key.endsWith("_bps") ? percentage(amount / 10000) :
+          amount.toLocaleString() + (key.endsWith("_ms") ? " ms" : "");
+      return <section key={key}><small>{label(key)}</small><strong>{format(limit)}</strong>
+        <small>{observed === undefined ? "Peak unavailable" : `Peak observed · ${format(observed)}`}</small>
+        {observed !== undefined && <><meter aria-label={label(key) + " utilization"} value={Math.min(observed, limit)} max={limit} />
+          <small>{observed > limit ? "Limit exceeded" : "Within configured limit"}</small></>}
+      </section>;
+    })}</div>
     <section><h2>Risk audit</h2><p>Reserved capital {cash(point.reserved_cents)} · Drawdown {percentage(point.drawdown)}</p>
       {violations.length ? <ul>{violations.map((event, index) => <li key={index}>
         <button className="text-button" onClick={() => onReplay(event.time_ms)}>{timestamp(event.time_ms)}</button> {event.order_id} · {event.reason}

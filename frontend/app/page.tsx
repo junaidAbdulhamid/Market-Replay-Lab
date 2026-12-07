@@ -11,16 +11,25 @@ const workspace = ["Market Data", "Strategy Studio", "Backtesting", "Analytics",
   "Exchange", "Orders", "Portfolio", "Risk Center"] as const;
 type Workspace = typeof workspace[number];
 
-function StrategyStudio({ catalog, selected, select, configure, values, openBacktest }: {
+function PythonSource({ source }: { source: string }) {
+  const tokens = source.split(/(\b(?:class|def|if|return|for|in|and|or|not|else|None|pass)\b|"[^"\n]*")/g);
+  return <pre><code>{tokens.map((token, index) => index % 2
+    ? <span key={index} className={token.startsWith('"') ? "code-string" : "code-keyword"}>{token}</span>
+    : token)}</code></pre>;
+}
+
+function StrategyStudio({ catalog, selected, select, configure, values, openBacktest, run }: {
   catalog: Strategy[]; selected: string; select: (value: string) => void;
-  configure: (key: string, value: number) => void; values: Record<string, number>; openBacktest: () => void;
+  configure: (key: string, value: number) => void; values: Record<string, number>; openBacktest: () => void; run: Run | null;
 }) {
   const strategy = catalog.find(item => item.id === selected);
+  const logs = run?.config.strategy === selected ? run.result?.events.filter(event =>
+    event.kind === "decision" || event.kind === "risk").slice(-30) : undefined;
   return <><h1>Strategy Studio</h1><div className="studio">
     <section><h2>Strategies</h2>{catalog.map(item => <button key={item.id} className="watch" aria-pressed={item.id === selected}
       onClick={() => { select(item.id); Object.entries(item.defaults).forEach(([key, value]) => configure(key, value)); }}>{item.name}</button>)}</section>
     <section><h2>Trusted Python source</h2>{strategy ? <><p>{strategy.name} · Version {strategy.version}</p>
-      <pre><code>{strategy.source}</code></pre></> : <p>No strategy available.</p>}</section>
+      <PythonSource source={strategy.source} /></> : <p>No strategy available.</p>}</section>
     <section><h2>Parameters</h2><div className="field-stack">
       {Object.entries(values).map(([key, value]) => <label key={key}>{label(key)}
         <input type="number" min={key === "threshold_bps" ? 0 : 1} value={value} onChange={e => configure(key, Number(e.target.value))} />
@@ -29,7 +38,9 @@ function StrategyStudio({ catalog, selected, select, configure, values, openBack
       <button disabled={values.short >= values.long || !strategy} onClick={openBacktest}>Configure backtest</button>
       <small>Strategy version history · {strategy?.version ?? "Unavailable"}</small>
     </div></section>
-  </div></>;
+  </div><section><h2>Strategy logs</h2>
+    {logs?.length ? <EventTable events={logs} /> : <p>Select a completed run of this strategy to inspect recorded decisions and risk events.</p>}
+  </section></>;
 }
 
 function BacktestForm({ datasets, strategy, parameters, submit }: {
@@ -138,6 +149,12 @@ function ComparisonView({ runs, rerun }: { runs: Run[]; rerun: (config: RunConfi
       <section><h2>First divergence</h2>
         <p>Decision · {data.comparison.first_decision?.id ?? "None identified"} · Alignment by {data.comparison.alignment}</p>
         {order ? <><p>First divergent order · <strong>{order.id}</strong></p>
+          <div className="split">
+            {[order.a, order.b].map((value, index) => <p key={index}>
+              Run {index === 0 ? "A" : "B"} · {value ? `${label(value.status)} · ${value.fills.reduce((sum, fill) => sum + fill.quantity, 0)} / ${value.quantity} shares` : "No corresponding order"}
+              {value?.reason && ` · ${value.reason}`}
+            </p>)}
+          </div>
           <button onClick={() => setZoom(!zoom)}>{zoom ? "Hide evidence" : "Inspect divergence evidence"}</button>
           {zoom && <div className="split">
             <div><h3>Run A evidence</h3><EventTable events={order.evidence_a} /></div>
@@ -250,7 +267,7 @@ export default function Home() {
       {loading && <p role="status">Loading workspace…</p>}
       {view === "Market Data" && <MarketExplorer datasets={datasets} refresh={refresh} />}
       {view === "Strategy Studio" && <StrategyStudio catalog={catalog} selected={strategy} select={setStrategy}
-        configure={(key, value) => setParams(previous => ({ ...previous, [key]: value }))} values={params} openBacktest={() => setView("Backtesting")} />}
+        configure={(key, value) => setParams(previous => ({ ...previous, [key]: value }))} values={params} openBacktest={() => setView("Backtesting")} run={current} />}
       {view === "Experiments" && <ComparisonView runs={runs} rerun={submit} />}
       {!["Market Data", "Strategy Studio", "Experiments"].includes(view) && <>
         <div className="workspace-title"><h1>{view === "Backtesting" ? "Backtesting Lab" : view}</h1>

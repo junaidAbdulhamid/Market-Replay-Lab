@@ -230,3 +230,7 @@ next-env.d.ts
 
 # Local market datasets
 /backend/var/
+
+# Browser test output
+playwright-report/
+test-results/

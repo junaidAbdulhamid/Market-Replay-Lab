@@ -89,3 +89,5 @@ li { margin-block: 4px; }
   nav button, nav a { white-space: nowrap; }
   .workspace { padding: 12px; }
 }
+.code-keyword { color: #dab1ff; }
+.code-string { color: #89d8bb; }
