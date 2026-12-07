@@ -24,6 +24,7 @@ def run(config: BacktestConfig, events: list[dict], progress) -> dict:
     for event in events:
         clock.schedule(event["time_ms"], Priority.MARKET if event["kind"] == "quote" else Priority.CONTROL,
                        "market", event)
+    clock.schedule(config.end_ms, Priority.FINAL, "finish", None)
     if config.stop_at_ms is not None:
         clock.schedule(config.stop_at_ms, Priority.CONTROL, "stop", None)
 
@@ -36,7 +37,6 @@ def run(config: BacktestConfig, events: list[dict], progress) -> dict:
     day = None
     benchmark_open = None
     processed = 0
-    snapshot = portfolio.snapshot(marks)
 
     def audit(order):
         key = order.intent.order_id
@@ -47,7 +47,10 @@ def run(config: BacktestConfig, events: list[dict], progress) -> dict:
         if record["status"] != order.status.value:
             strategy.on_order_update(order)
         for fill in order.fills[old_count:]:
-            details = asdict(fill) | {"latency_ms": fill.time_ms - record["submitted_ms"],
+            quote = book.exchange.quotes[order.intent.symbol]
+            details = asdict(fill) | {"symbol": order.intent.symbol, "side": order.intent.side,
+                                      "bid_remaining": quote.bid_size, "ask_remaining": quote.ask_size,
+                                      "latency_ms": fill.time_ms - record["submitted_ms"],
                                       "slippage_cents": config.slippage_cents * fill.quantity}
             record["fills"].append(details)
             history.append({"time_ms": clock.time, "kind": "fill", **details})
@@ -59,7 +62,7 @@ def run(config: BacktestConfig, events: list[dict], progress) -> dict:
         record["had_partial"] = any(status == Status.PARTIAL.value for _, status in order.history)
 
     for event in clock:
-        if event.time > config.end_ms:
+        if event.kind == "finish":
             break
         now = event.time
         if day != now // 86_400_000:
@@ -126,7 +129,8 @@ def run(config: BacktestConfig, events: list[dict], progress) -> dict:
                     if (exposure + shares * (limit + config.fee_cents)) * 10_000 > equity * config.max_exposure_bps:
                         reason = "Portfolio exposure limit exceeded"
                 records[order_id] = {"id": order_id, "symbol": symbol, "side": side, "quantity": shares,
-                                     "limit_cents": limit, "status": "rejected", "fills": [], "history": [],
+                                     "limit_cents": limit, "status": "rejected", "fills": [],
+                                     "history": [(now, "created"), (now, "risk_pending"), (now, "rejected")],
                                      "realized_cents": None, "submitted_ms": now, "had_partial": False}
                 history.append({"kind": "decision", "time_ms": now, "order_id": order_id,
                                 "symbol": symbol, "side": side, "quantity": shares})
@@ -144,7 +148,13 @@ def run(config: BacktestConfig, events: list[dict], progress) -> dict:
         if marks:
             snapshot = portfolio.snapshot(marks)
             peak = max(peak, snapshot["equity_cents"])
-            point = {"time_ms": now, **snapshot, "drawdown": 1 - snapshot["equity_cents"] / peak,
+            equity = snapshot["equity_cents"]
+            exposure = equity - portfolio.cash_cents + snapshot["reserved_cents"]
+            point = {"time_ms": now, **snapshot, "drawdown": 1 - equity / peak,
+                     "exposure_bps": exposure * 10_000 // equity if equity else 0,
+                     "daily_loss_bps": max(0, (day_open - equity) * 10_000 // day_open) if day_open else 0,
+                     "max_position_quantity": max((position.quantity for position in portfolio.positions.values()), default=0),
+                     "quote_age_ms": max((now - quote_at for quote_at in quotes_at.values()), default=0),
                      "benchmark_return": marks[config.benchmark] / benchmark_open - 1 if benchmark_open else None}
             if curve and curve[-1]["time_ms"] == now:
                 point["drawdown"] = max(curve[-1]["drawdown"], point["drawdown"])
@@ -162,7 +172,16 @@ def run(config: BacktestConfig, events: list[dict], progress) -> dict:
     orders = list(records.values())
     turnover = sum(fill["quantity"] * fill["price_cents"] for order in orders for fill in order["fills"])
     progress(100)
-    return {"orders": orders, "events": history, "curve": curve,
+    risk = {
+        "max_order_quantity": max((order["quantity"] for order in orders), default=0),
+        "max_order_value_cents": max((order["quantity"] * order["limit_cents"] for order in orders), default=0),
+        "max_position_quantity": max((point["max_position_quantity"] for point in curve), default=0),
+        "max_exposure_bps": max((point["exposure_bps"] for point in curve), default=0),
+        "daily_loss_bps": max((point["daily_loss_bps"] for point in curve), default=0),
+        "drawdown_bps": round(max(point["drawdown"] for point in curve) * 10_000),
+        "stale_ms": max((point["quote_age_ms"] for point in curve), default=0),
+    }
+    return {"orders": orders, "events": history, "curve": curve, "risk": risk,
             "positions": {symbol: asdict(position) | {"mark_cents": marks[symbol]}
                           for symbol, position in portfolio.positions.items()},
             "metrics": summarize(curve, orders, config.capital_cents, turnover)}

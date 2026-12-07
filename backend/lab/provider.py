@@ -42,7 +42,7 @@ def ingest(symbols: list[str], start: datetime, end: datetime, feed: str) -> dic
                                                 ask_size=int(record["as"]), source_id=record["t"])
                         elif kind == "trades":
                             event = MarketEvent(time, symbol, "trade", close=cents(record["p"]),
-                                                size=int(record["s"]), source_id=str(record["i"]))
+                                                size=int(record["s"]), source_id=f'{record["t"]}:{record["i"]}')
                         else:
                             # Bars are actionable only when the full minute has elapsed.
                             event = MarketEvent(time + 60_000, symbol, "bar", cents(record["o"]),

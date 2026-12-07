@@ -19,17 +19,6 @@ class Cancelled(Exception):
     pass
 
 
-def initialize() -> None:
-    with data.connect() as db:
-        db.execute("""
-            CREATE TABLE IF NOT EXISTS runs (
-                id text PRIMARY KEY, config jsonb NOT NULL, status text NOT NULL,
-                progress integer NOT NULL DEFAULT 0, result jsonb, error text,
-                created_at timestamptz NOT NULL DEFAULT now()
-            )
-        """)
-
-
 def submit(config: BacktestConfig, key: str | None = None) -> dict:
     metadata = data.dataset(config.dataset_id)
     if set(config.symbols) - set(metadata["symbols"]):

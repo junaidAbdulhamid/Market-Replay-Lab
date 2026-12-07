@@ -8,6 +8,9 @@ from .replay import Priority, Replay
 
 
 class Status(str, Enum):
+    CREATED = "created"
+    RISK_PENDING = "risk_pending"
+    ACCEPTED = "accepted"
     IN_TRANSIT = "in_transit"
     WORKING = "working"
     PARTIAL = "partially_filled"
@@ -19,6 +22,15 @@ class Status(str, Enum):
 
 ACTIVE = {Status.IN_TRANSIT, Status.WORKING, Status.PARTIAL}
 MATCHABLE = {Status.WORKING, Status.PARTIAL}
+TERMINAL_ACTIONS = {Status.CANCELLED, Status.EXPIRED}
+TRANSITIONS = {
+    Status.CREATED: {Status.RISK_PENDING},
+    Status.RISK_PENDING: {Status.ACCEPTED, Status.REJECTED},
+    Status.ACCEPTED: {Status.IN_TRANSIT},
+    Status.IN_TRANSIT: {Status.WORKING} | TERMINAL_ACTIONS,
+    Status.WORKING: {Status.PARTIAL, Status.FILLED} | TERMINAL_ACTIONS,
+    Status.PARTIAL: {Status.PARTIAL, Status.FILLED} | TERMINAL_ACTIONS,
+}
 
 
 @dataclass(frozen=True)
@@ -43,7 +55,7 @@ class Intent:
 class Order:
     intent: Intent
     arrival_ms: int
-    status: Status = Status.IN_TRANSIT
+    status: Status = Status.CREATED
     fills: list[Fill] = field(default_factory=list)
     history: list[tuple[int, str]] = field(default_factory=list)
 
@@ -52,6 +64,8 @@ class Order:
         return self.intent.quantity - sum(fill.quantity for fill in self.fills)
 
     def record(self, now: int, status: Status) -> None:
+        if status not in TRANSITIONS.get(self.status, set()):
+            raise ValueError(f"Invalid order transition: {self.status.value} to {status.value}")
         self.status = status
         self.history.append((now, status.value))
 
@@ -70,7 +84,9 @@ class OrderBook:
         if latency_ms < 0 or (expires_ms is not None and expires_ms <= now):
             raise ValueError("Invalid arrival latency or expiry")
         order = Order(intent, now + latency_ms)
-        order.history.extend([(now, "submitted"), (now, "in_transit")])
+        order.history.append((now, Status.CREATED.value))
+        for status in (Status.RISK_PENDING, Status.ACCEPTED, Status.IN_TRANSIT):
+            order.record(now, status)
         self.orders[intent.order_id] = order
         self.replay.schedule(order.arrival_ms, Priority.ARRIVAL, "order_arrival", intent.order_id)
         if expires_ms is not None:
@@ -95,7 +111,7 @@ class OrderBook:
             self._match(order)
 
     def close(self, order_id: str, status: Status = Status.CANCELLED) -> None:
-        if status not in (Status.CANCELLED, Status.EXPIRED):
+        if status not in TERMINAL_ACTIONS:
             raise ValueError("Invalid terminal action")
         order = self.orders[order_id]
         if order.status in ACTIVE:

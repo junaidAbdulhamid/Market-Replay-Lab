@@ -1,5 +1,6 @@
 """Performance metrics calculated from marked portfolio snapshots and execution records."""
 
+from datetime import datetime, timezone
 from math import sqrt
 from statistics import mean, stdev
 
@@ -9,6 +10,16 @@ def summarize(curve: list[dict], orders: list[dict], initial: int, turnover: int
     daily = {}
     for point in curve:
         daily[point["time_ms"] // 86_400_000] = point["equity_cents"]
+    monthly = {}
+    for point in curve:
+        month = datetime.fromtimestamp(point["time_ms"] / 1000, timezone.utc).strftime("%Y-%m")
+        monthly[month] = point["equity_cents"]
+    period_open = initial
+    monthly_returns = []
+    for month, equity in monthly.items():
+        if period_open:
+            monthly_returns.append({"month": month, "return": equity / period_open - 1})
+        period_open = equity
     values = list(daily.values())
     returns = [b / a - 1 for a, b in zip(values, values[1:]) if a > 0]
     vol = stdev(returns) if len(returns) >= 2 else 0
@@ -40,5 +51,5 @@ def summarize(curve: list[dict], orders: list[dict], initial: int, turnover: int
         "slippage_cents": sum(fill["slippage_cents"] for fill in fills),
         "rejection_rate": (len(orders) - len(accepted)) / len(orders) if orders else None,
         "partial_fill_frequency": sum(order["had_partial"] for order in accepted) / len(accepted) if accepted else None,
-        "daily_returns": returns,
+        "daily_returns": returns, "monthly_returns": monthly_returns,
     }

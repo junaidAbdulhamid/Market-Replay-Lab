@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field, model_validator
 
 
 class BacktestConfig(BaseModel):
+    engine_version: Literal["1"] = "1"
     dataset_id: str = Field(pattern=r"^[a-f0-9]{64}$")
     symbols: list[str] = Field(min_length=1, max_length=10)
     start_ms: int = Field(ge=0)

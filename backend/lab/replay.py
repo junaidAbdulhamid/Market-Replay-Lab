@@ -11,6 +11,7 @@ class Priority(IntEnum):
     MARKET = 0
     CONTROL = 1
     ARRIVAL = 2
+    FINAL = 3
 
 
 @dataclass(frozen=True, order=True)

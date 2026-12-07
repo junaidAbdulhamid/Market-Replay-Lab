@@ -47,3 +47,30 @@ class OrdersTests(unittest.TestCase):
         self.assertEqual(order.fills, [])
         with self.assertRaisesRegex(ValueError, "Duplicate"):
             self.book.submit(order.intent, 0)
+
+    def test_generated_orders_respect_liquidity_arrival_and_limit_invariants(self):
+        import random
+
+        randomizer = random.Random(41)
+        for _ in range(100):
+            clock = Replay()
+            book = OrderBook(clock, Exchange(slippage_cents=randomizer.randint(0, 3)))
+            size = randomizer.randint(0, 40)
+            clock.schedule(0, Priority.MARKET, "quote", Quote(4990, 5000, size, size))
+            for index in range(12):
+                shares = randomizer.randint(1, 20)
+                limit = randomizer.randint(4998, 5004)
+                book.submit(Intent(str(index), "SIM", "buy", shares, limit), randomizer.randint(0, 12))
+            for event in clock:
+                if event.kind == "quote":
+                    book.update_quote("SIM", event.data)
+                else:
+                    book.arrive(event.data)
+            for order in book.orders.values():
+                self.assertGreaterEqual(order.remaining, 0)
+                for fill in order.fills:
+                    self.assertGreaterEqual(fill.time_ms, order.arrival_ms)
+                    self.assertLessEqual(fill.price_cents, order.intent.limit_cents)
+            consumed = sum(fill.quantity for order in book.orders.values() for fill in order.fills)
+            self.assertEqual(book.exchange.quotes["SIM"].ask_size + consumed, size)
+            self.assertLessEqual(consumed, size)

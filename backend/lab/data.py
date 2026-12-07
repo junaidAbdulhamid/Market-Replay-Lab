@@ -35,7 +35,7 @@ class MarketEvent:
     source_id: str = ""
 
     def valid(self) -> bool:
-        if self.time_ms < 0 or not re.fullmatch(r"[A-Z][A-Z0-9.\-]{0,11}", self.symbol):
+        if not 0 <= self.time_ms <= 253_402_300_799_999 or not valid_symbol(self.symbol):
             return False
         if self.kind == "bar":
             return 0 < self.low <= min(self.open, self.close) <= max(self.open, self.close) <= self.high and self.size >= 0
@@ -44,18 +44,24 @@ class MarketEvent:
         return self.kind == "quote" and 0 < self.bid <= self.ask and min(self.bid_size, self.ask_size) >= 0
 
 
+def valid_symbol(value: str) -> bool:
+    return re.fullmatch(r"[A-Z][A-Z0-9.\-]{0,11}", value) is not None
+
+
 def connect():
     return psycopg.connect(DATABASE, row_factory=dict_row, connect_timeout=5)
 
 
-def initialize() -> None:
+def migrate() -> None:
+    migrations = Path(__file__).resolve().parents[1] / "migrations"
     with connect() as db:
-        db.execute("""
-            CREATE TABLE IF NOT EXISTS datasets (
-                id text PRIMARY KEY, provenance jsonb NOT NULL, quality jsonb NOT NULL,
-                symbols text[] NOT NULL, start_ms bigint NOT NULL, end_ms bigint NOT NULL
-            )
-        """)
+        db.execute("SELECT pg_advisory_xact_lock(14079)")
+        db.execute("CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY)")
+        applied = {row["name"] for row in db.execute("SELECT name FROM schema_migrations")}
+        for path in sorted(migrations.glob("*.sql")):
+            if path.name not in applied:
+                db.execute(path.read_text())
+                db.execute("INSERT INTO schema_migrations (name) VALUES (%s)", (path.name,))
 
 
 def store(events: list[MarketEvent], provenance: dict, malformed: int = 0) -> dict:
@@ -69,7 +75,7 @@ def store(events: list[MarketEvent], provenance: dict, malformed: int = 0) -> di
             duplicates += 1
         else:
             unique.add(event)
-    ordered = sorted(unique, key=lambda event: (event.time_ms, repr(event)))
+    ordered = sorted(unique, key=lambda event: (event.time_ms, event.source_id, repr(event)))
     if not ordered:
         raise ValueError("No valid market events")
     symbols = sorted({event.symbol for event in ordered})

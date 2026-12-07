@@ -22,8 +22,7 @@ async def lifespan(app):
     shutdown = Event()
     worker = None
     try:
-        data.initialize()
-        jobs.initialize()
+        data.migrate()
         data.synthetic()
         worker = jobs.start(shutdown)
     except psycopg.OperationalError:
@@ -100,6 +99,8 @@ def dataset_events(version: str, symbol: str, start: int, end: int,
 def import_history(request: HistoricalImport):
     if request.start >= request.end:
         raise HTTPException(422, "End must follow start")
+    if len(set(request.symbols)) != len(request.symbols) or not all(map(data.valid_symbol, request.symbols)):
+        raise HTTPException(422, "Select unique uppercase equity symbols")
     return call(provider.ingest, request.symbols, request.start, request.end, request.feed)
 
 
