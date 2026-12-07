@@ -36,3 +36,14 @@ def run_fixture(quantity: int, latency_ms: int) -> dict:
         "quantity": quantity, "latency_ms": latency_ms, "filled": filled,
         "unfilled": quantity - filled, "cost_cents": cost, "history": history,
     }
+
+
+def compare_fixture(quantity: int, a_ms: int, b_ms: int) -> dict:
+    runs = [run_fixture(quantity, latency) for latency in (a_ms, b_ms)]
+    evidence = []
+    for run in runs:
+        quote = next(event for event in reversed(run["history"])
+                     if event["kind"] == "quote" and event["time_ms"] <= run["latency_ms"])
+        evidence.append(quote)
+    return {"runs": runs, "first_order": "fixture-1" if a_ms != b_ms else None,
+            "arrival_quotes": evidence}
