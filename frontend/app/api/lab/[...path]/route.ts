@@ -1,0 +1,27 @@
+type Context = { params: Promise<{ path: string[] }> };
+
+async function proxy(request: Request, context: Context) {
+  const { path } = await context.params;
+  const allowed = new Set(["datasets", "strategies", "backtests", "fixture"]);
+  if (!allowed.has(path[0])) return new Response(null, { status: 404 });
+  const base = process.env.MARKET_REPLAY_API_URL ?? "http://127.0.0.1:8000";
+  const url = new URL("/api/v1/" + path.map(encodeURIComponent).join("/"), base);
+  url.search = new URL(request.url).search;
+  try {
+    const response = await fetch(url, {
+      method: request.method,
+      body: request.method === "POST" ? await request.text() : undefined,
+      headers: { "Content-Type": "application/json" },
+      cache: "no-store",
+      signal: AbortSignal.timeout(180_000),
+    });
+    return new Response(response.body, {
+      status: response.status,
+      headers: { "Content-Type": "application/json" },
+    });
+  } catch {
+    return Response.json({ detail: "Replay API is unavailable" }, { status: 502 });
+  }
+}
+
+export { proxy as GET, proxy as POST };
