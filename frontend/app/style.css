@@ -6,3 +6,16 @@ main { max-width: 1280px; padding: 24px; margin: auto; }
 section { background: #111722; border: 1px solid #263142; padding: 24px; }
 h1 { margin: 0; }
 p { color: #94a3b8; }
+form, .transport { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 20px 0; }
+label { display: grid; gap: 6px; color: #cbd5e1; }
+input, button { border: 1px solid #35435a; border-radius: 5px; padding: 8px 10px; background: #18202d; color: #e5e7eb; font: inherit; }
+input { width: 120px; }
+button { cursor: pointer; }
+form button { background: #235fbd; border-color: #3b82f6; }
+button:disabled { opacity: 0.5; cursor: default; }
+output, td:first-child, td:last-child { font-family: ui-monospace, monospace; }
+.runs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; }
+h2 { margin: 0; font-size: 18px; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 8px 4px; border-bottom: 1px solid #263142; }
+th:last-child, td:last-child { text-align: right; }
