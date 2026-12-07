@@ -1,0 +1,165 @@
+"""Versioned market events stored in Parquet and cataloged in PostgreSQL."""
+
+import hashlib
+import os
+import re
+from dataclasses import asdict, dataclass
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal, ROUND_HALF_UP
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+
+import duckdb
+import psycopg
+from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
+
+ROOT = Path(os.environ.get("MARKET_REPLAY_DATA", "var/data"))
+DATABASE = os.environ.get("DATABASE_URL", "postgresql://replay:replay@127.0.0.1:54329/replay")
+
+
+@dataclass(frozen=True)
+class MarketEvent:
+    time_ms: int
+    symbol: str
+    kind: str
+    open: int = 0
+    high: int = 0
+    low: int = 0
+    close: int = 0
+    size: int = 0
+    bid: int = 0
+    ask: int = 0
+    bid_size: int = 0
+    ask_size: int = 0
+    source_id: str = ""
+
+    def valid(self) -> bool:
+        if self.time_ms < 0 or not re.fullmatch(r"[A-Z][A-Z0-9.\-]{0,11}", self.symbol):
+            return False
+        if self.kind == "bar":
+            return 0 < self.low <= min(self.open, self.close) <= max(self.open, self.close) <= self.high and self.size >= 0
+        if self.kind == "trade":
+            return self.close > 0 and self.size > 0
+        return self.kind == "quote" and 0 < self.bid <= self.ask and min(self.bid_size, self.ask_size) >= 0
+
+
+def connect():
+    return psycopg.connect(DATABASE, row_factory=dict_row, connect_timeout=5)
+
+
+def initialize() -> None:
+    with connect() as db:
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS datasets (
+                id text PRIMARY KEY, provenance jsonb NOT NULL, quality jsonb NOT NULL,
+                symbols text[] NOT NULL, start_ms bigint NOT NULL, end_ms bigint NOT NULL
+            )
+        """)
+
+
+def store(events: list[MarketEvent], provenance: dict, malformed: int = 0) -> dict:
+    unique = set()
+    invalid = malformed
+    duplicates = 0
+    for event in events:
+        if not event.valid():
+            invalid += 1
+        elif event in unique:
+            duplicates += 1
+        else:
+            unique.add(event)
+    ordered = sorted(unique, key=lambda event: (event.time_ms, repr(event)))
+    if not ordered:
+        raise ValueError("No valid market events")
+    symbols = sorted({event.symbol for event in ordered})
+    bar_times: dict[str, list[int]] = {symbol: [] for symbol in symbols}
+    for event in ordered:
+        if event.kind == "bar":
+            bar_times[event.symbol].append(event.time_ms)
+    gaps = {
+        symbol: sum(b - a > 60_000 for a, b in zip(times, times[1:]))
+        for symbol, times in bar_times.items()
+    }
+    quality = {"events": len(ordered), "invalid": invalid, "duplicates": duplicates, "bar_gaps": gaps,
+               "gap_definition": "Adjacent minute bars separated by more than one minute, including session breaks"}
+    version = hashlib.sha256(repr((ordered, sorted(provenance.items()), quality)).encode()).hexdigest()
+    ROOT.mkdir(parents=True, exist_ok=True)
+    target = ROOT / (version + ".parquet")
+    if not target.exists():
+        with NamedTemporaryFile(dir=ROOT, suffix=".parquet", delete=False) as temporary:
+            temporary_path = Path(temporary.name)
+        try:
+            _write_parquet(ordered, temporary_path)
+            os.replace(temporary_path, target)
+        finally:
+            temporary_path.unlink(missing_ok=True)
+    with connect() as db:
+        db.execute("INSERT INTO datasets VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING",
+                   (version, Jsonb(provenance), Jsonb(quality), symbols, ordered[0].time_ms, ordered[-1].time_ms))
+    return dataset(version)
+
+
+def _write_parquet(events: list[MarketEvent], path: Path) -> None:
+    with duckdb.connect() as analytics:
+        analytics.execute("""
+            CREATE TABLE events (time_ms BIGINT, symbol VARCHAR, kind VARCHAR, open BIGINT, high BIGINT,
+            low BIGINT, close BIGINT, size BIGINT, bid BIGINT, ask BIGINT, bid_size BIGINT, ask_size BIGINT,
+            source_id VARCHAR, sequence BIGINT)
+        """)
+        analytics.executemany("INSERT INTO events VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                              [(*asdict(event).values(), index) for index, event in enumerate(events)])
+        analytics.execute("COPY events TO ? (FORMAT PARQUET)", [str(path)])
+
+
+def dataset(version: str) -> dict:
+    with connect() as db:
+        result = db.execute("SELECT * FROM datasets WHERE id = %s", (version,)).fetchone()
+    if result is None:
+        raise KeyError(version)
+    return result
+
+
+def list_datasets() -> list[dict]:
+    with connect() as db:
+        return db.execute("SELECT * FROM datasets ORDER BY start_ms, id").fetchall()
+
+
+def query(version: str, symbols: list[str], start: int, end: int, limit: int = 100_000) -> list[dict]:
+    metadata = dataset(version)
+    with duckdb.connect() as analytics:
+        cursor = analytics.execute("""
+            SELECT * FROM read_parquet(?) WHERE symbol = ANY(?) AND time_ms BETWEEN ? AND ?
+            ORDER BY time_ms, sequence LIMIT ?
+        """, [str(ROOT / (metadata["id"] + ".parquet")), symbols, start, end, limit])
+        fields = [column[0] for column in cursor.description]
+        return [dict(zip(fields, row)) for row in cursor.fetchall()]
+
+
+def synthetic() -> dict:
+    base = 1_735_754_400_000
+    events = []
+    for offset, symbol in enumerate(("SIM", "DEMO")):
+        previous = 5000 + 1200 * offset
+        for minute in range(180):
+            time = base + minute * 60_000
+            price = 5000 + 1200 * offset + (minute % 36 if minute % 72 < 36 else 35 - minute % 36) * 8
+            size = 30 + minute % 20
+            events.extend([
+                MarketEvent(time, symbol, "quote", bid=price - 1, ask=price + 1, bid_size=size, ask_size=size),
+                MarketEvent(time, symbol, "trade", close=price, size=size),
+                MarketEvent(time, symbol, "bar", previous, max(previous, price), min(previous, price), price, size),
+            ])
+            previous = price
+    return store(events, {"provider": "Market Replay Lab", "mode": "synthetic", "interval": "1Min", "generator": 1})
+
+
+def utc_ms(value: str) -> int:
+    time = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if time.tzinfo is None:
+        raise ValueError("Timestamp requires an explicit UTC offset")
+    return (time.astimezone(timezone.utc) - datetime(1970, 1, 1, tzinfo=timezone.utc)) // timedelta(milliseconds=1)
+
+
+def cents(value) -> int:
+    return int((Decimal(str(value)) * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
