@@ -1,0 +1,8 @@
+:root { color-scheme: dark; background: #0b0e14; color: #e5e7eb; font: 15px system-ui, sans-serif; }
+body { margin: 0; }
+header { display: flex; justify-content: space-between; align-items: center; padding: 14px 24px; border-bottom: 1px solid #263142; background: #111722; }
+header span { color: #fbbf24; font: 12px ui-monospace, monospace; }
+main { max-width: 1280px; padding: 24px; margin: auto; }
+section { background: #111722; border: 1px solid #263142; padding: 24px; }
+h1 { margin: 0; }
+p { color: #94a3b8; }
