@@ -29,3 +29,7 @@ Market event reads accept optional `kind` (`bar`, `quote`, or `trade`) and bound
 - `POST /api/v1/optimization` accepts a base backtest configuration, grid or Bayesian search, candidate values, trial count, worker slots, fold count, seed, and objective. It returns HTTP 202 and accepts an optional `Idempotency-Key`.
 - `GET /api/v1/optimization/{id}` returns study status, dispatched trials, committed fold metrics, and the winning trial's holdout result when complete.
 - `POST /api/v1/optimization/{id}/cancel` fences result writes and signals cancellation through the persisted study state.
+
+### Isolated paper ticket
+
+`POST /api/v1/paper-ticket` reads either a pinned replay event index and run ID or a dataset ID and UTC window. With just the source and symbol, it returns the recorded best bid, ask, sizes, and applicable per-share execution costs. With quantity and integer-cent limit, it simulates an immediate-or-cancel buy against a copy of that quote. The response may be unfilled or partially filled. Repeating the request cannot modify the run, portfolio, or market data. Replay quotes are subject to the run's stale-data policy.

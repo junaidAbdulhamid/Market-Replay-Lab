@@ -472,3 +472,17 @@ body:has(.shell) > .masthead { display:none; }
   .trade-bubble,.book-ripple td,.fill-meter b,.rolling-digit,.equity-transition,
   .risk-grid [data-risk-heat="high"] meter,.instrument-dialog[open],.motion-disclosure[open] > :not(summary) { animation:none; }
 }
+.equity-morph { display:block; width:100%; }
+.equity-morph path { d:var(--equity-path); transition:d 380ms cubic-bezier(.2,.7,.25,1); }
+.equity-morph line { stroke:#2b3e4e; }
+.equity-morph text { fill:#adc0d0; font:10px ui-monospace,monospace; }
+.equity-area { fill:url(#portfolio-equity-fill); }
+.equity-line { fill:none; stroke:#54bfff; stroke-width:2; }
+.instrument-transition-name { view-transition-name:watchlist-instrument; }
+::view-transition-group(watchlist-instrument) { animation-duration:250ms; }
+@supports selector(details::details-content) {
+  .motion-disclosure { interpolate-size:allow-keywords; }
+  .motion-disclosure::details-content { overflow:clip; height:0; transition:height 240ms ease, content-visibility 240ms allow-discrete; }
+  .motion-disclosure[open]::details-content { height:auto; }
+}
+@media(prefers-reduced-motion:reduce) { .equity-morph path,.motion-disclosure::details-content { transition:none; } }

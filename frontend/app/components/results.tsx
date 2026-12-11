@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { DepthCurve, FillMeter, PaperTicket, RollingValue } from "./execution-motion";
+import { DepthCurve, EquityCurve, FillMeter, PaperTicket, RollingValue } from "./execution-motion";
 import { TickChart, TickClock } from "./tick-chart";
 import { Chart } from "./chart";
 import { cash, label, percentage, timestamp, type Order, type ReplayEvent, type Result, type Run } from "./types";
@@ -103,25 +103,31 @@ export function PortfolioView({ result }: { result: Result }) {
   const latest = result.curve.at(-1)!;
   const [symbol, setSymbol] = useState("");
   const [period, setPeriod] = useState("All");
+  const [snapshot, setSnapshot] = useState(result.curve.length - 1);
+  const balance = result.curve[Math.min(snapshot, result.curve.length - 1)];
   const points = useMemo(() => {
     const days: Record<string, number> = { "1D": 1, "1W": 7, "1M": 30 };
     const cutoff = period in days ? latest.time_ms - days[period] * 86_400_000 : period === "YTD" ?
       Date.UTC(new Date(latest.time_ms).getUTCFullYear(), 0, 1) : -Infinity;
     return result.curve.filter(point => point.time_ms >= cutoff);
   }, [result.curve, latest.time_ms, period]);
-  const curves = useMemo(() => [{ name: "Equity", points,
-    value: (point: Result["curve"][number]) => point.equity_cents / 100 }], [points]);
   const marks = Object.entries(result.positions).sort(([a], [b]) => a.localeCompare(b));
   const allocation = (value: number) => latest.equity_cents > 0 ? percentage(value / latest.equity_cents) : "Unavailable";
   const transactions = result.orders.flatMap(order => order.fills.map(fill => ({ ...fill, symbol: order.symbol, side: order.side })))
     .filter(fill => !symbol || fill.symbol === symbol).sort((a, b) => a.time_ms - b.time_ms);
   return <>
-    <div className="metrics">{Object.entries(latest).filter(([key]) => key.endsWith("_cents")).map(([key, value]) =>
+    <div className="toolbar">
+      <label>Balance snapshot<input type="range" min={0} max={Math.max(0, result.curve.length - 1)}
+        value={snapshot} onChange={event => setSnapshot(Number(event.target.value))} /></label>
+      <output>{timestamp(balance.time_ms)}</output>
+      {balance !== latest && <button onClick={() => setSnapshot(result.curve.length - 1)}>Return to final balances</button>}
+    </div>
+    <div className="metrics">{Object.entries(balance).filter(([key]) => key.endsWith("_cents")).map(([key, value]) =>
       <section key={key}><small>{label(key.replace("_cents", ""))}</small><strong>{key === "equity_cents" || key === "unrealized_cents" ? <RollingValue value={cash(value as number)} /> : cash(value as number)}</strong></section>)}</div>
     <div className="split wide-first"><section><div className="panel-head"><h2>Portfolio equity</h2><div className="depth-tabs" aria-label="Equity timeframe">
       {["1D", "1W", "1M", "YTD", "All"].map(value => <button key={value} aria-pressed={period === value} onClick={() => setPeriod(value)}>{value}</button>)}
-    </div></div><div key={period} className="equity-transition"><Chart curves={curves} title="Portfolio equity" /></div></section>
-      <section><h2>Allocation</h2><dl className="details"><dt>Cash</dt><dd>{allocation(latest.cash_cents)}</dd>
+    </div></div><EquityCurve points={points} /></section>
+      <section><h2>Final allocation</h2><dl className="details"><dt>Cash</dt><dd>{allocation(latest.cash_cents)}</dd>
         {marks.filter(([, position]) => position.quantity).map(([item, position]) =>
           <div key={item}><dt>{item}</dt><dd>{allocation(position.quantity * position.mark_cents)}</dd></div>)}</dl></section></div>
     <section><h2>Positions</h2>{marks.length ? <table><thead><tr><th>Symbol</th><th>Shares</th><th>Average cost</th><th>Mark</th><th>Unrealized P&amp;L</th></tr></thead>
@@ -197,6 +203,10 @@ export function ReplayView({ result, initialEvent, runId, exchangeOnly = false }
       ? (event.ask + event.bid) / 2 : event.close;
     return cents ? [{ time_ms: event.time_ms, value: cents / 100 }] : [];
   }), [events, current, step]);
+  const filledByOrder = new Map<string, number>();
+  for (const event of visible) if (event.kind === "fill" && event.order_id)
+    filledByOrder.set(event.order_id, (filledByOrder.get(event.order_id) ?? 0) + (event.quantity ?? 0));
+  const ordersById = new Map(result.orders.map(order => [order.id, order]));
   const recent = visible.map((event, position) => ({ event, position }))
     .filter(({ event }) => exchangeOnly ? event.kind === "fill" :
       eventFilter === "All events" || event.kind === eventFilter).slice(-24).reverse();
@@ -277,7 +287,9 @@ export function ReplayView({ result, initialEvent, runId, exchangeOnly = false }
           <tbody>{recent.map(({ event, position }) => <tr key={position} className={position === step ? "selected-event-row" : undefined}>
             <td><button className="text-button" onClick={() => { setPlaying(false); setStep(position); }}>{new Date(event.time_ms).toISOString().slice(11, 23)}</button></td>
             <td>{label(event.kind)}</td><td>{event.order_id ?? event.symbol ?? "—"}</td>
-            <td><span data-side={event.side}>{event.side ?? "—"}</span></td><td>{event.quantity ?? "—"}</td>
+            <td><span data-side={event.side}>{event.side ?? "—"}</span></td><td>{event.quantity ?? "—"}
+              {event.kind === "fill" && event.order_id && ordersById.has(event.order_id) &&
+                <FillMeter filled={filledByOrder.get(event.order_id) ?? 0} requested={ordersById.get(event.order_id)!.quantity} />}</td>
             <td>{event.price_cents ? cash(event.price_cents) : event.close ? cash(event.close) : "—"}</td>
           </tr>)}</tbody></table></div>
         {!recent.length && <p className="execution-empty">{exchangeOnly ? "No fills at this point in the replay." : "No matching events yet."}</p>}

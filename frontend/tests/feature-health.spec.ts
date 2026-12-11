@@ -118,3 +118,34 @@ test("recorded ticks form one candle, share the clock and respect reduced motion
   await page.getByRole("button", { name: "Reset ticks" }).click();
   await expect(candle).toHaveCount(0);
 });
+
+test("watchlist expansion opens a chart ticket and a full slide produces a paper partial fill", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("img", { name: "DEMO candle and volume chart" })).toBeVisible();
+  await page.getByRole("button", { name: "Expand instrument" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("img", { name: "DEMO expanded market chart" })).toBeVisible();
+  const line = dialog.getByRole("button", { name: "Drag paper buy limit" });
+  const limit = dialog.getByRole("spinbutton", { name: "Limit (USD)" });
+  await expect(line).toBeVisible();
+  await expect(limit).toHaveValue("64.81");
+  await line.press("ArrowUp");
+  await expect(limit).toHaveValue("64.82");
+  const shares = dialog.getByRole("spinbutton", { name: "Shares", exact: true });
+  await shares.fill("100");
+  const slider = dialog.getByRole("button", { name: "Review paper execution" });
+  await expect(slider).toBeEnabled();
+  await slider.scrollIntoViewIfNeeded();
+  await dialog.evaluate(element => Promise.all(element.getAnimations().map(animation => animation.finished.catch(() => {}))));
+  const bounds = (await slider.boundingBox())!;
+  await page.mouse.click(bounds.x + bounds.width - 10, bounds.y + bounds.height / 2);
+  await expect(dialog.getByText("49 / 100 filled")).toHaveCount(0);
+  await page.mouse.move(bounds.x + 14, bounds.y + bounds.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(bounds.x + bounds.width - 10, bounds.y + bounds.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await expect(dialog.getByText("49 / 100 filled")).toBeVisible();
+  await expect(dialog.getByRole("progressbar", { name: "Order filled" })).toHaveAttribute("aria-valuenow", "49");
+  await dialog.getByRole("button", { name: "Close instrument" }).click();
+  await expect(dialog).toHaveCount(0);
+});

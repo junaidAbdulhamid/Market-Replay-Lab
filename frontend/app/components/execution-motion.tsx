@@ -128,3 +128,47 @@ export function PaperTicket({ source, limit, onLimit }: { source: Source; limit:
     <small>Isolated simulation. The selected run and portfolio are unchanged.</small>
   </section>;
 }
+
+export function EquityCurve({ points }: { points: { time_ms: number; equity_cents: number }[] }) {
+  const first = points[0];
+  const last = points.at(-1);
+  if (!first || !last) return <p>No equity snapshots in this timeframe.</p>;
+  let min = Infinity;
+  let max = -Infinity;
+  for (const point of points) {
+    min = Math.min(min, point.equity_cents);
+    max = Math.max(max, point.equity_cents);
+  }
+  const padding = Math.max(1, (max - min) * .1);
+  min -= padding;
+  max += padding;
+  let sample = 0;
+  const coordinates = Array.from({ length: 25 }, (_, index) => {
+    const position = first.time_ms + (last.time_ms - first.time_ms) * index / 24;
+    while (sample + 1 < points.length && points[sample + 1].time_ms <= position) sample++;
+    const left = points[sample];
+    const right = points[sample + 1] ?? left;
+    const weight = right.time_ms > left.time_ms ? (position - left.time_ms) / (right.time_ms - left.time_ms) : 0;
+    const equity = left.equity_cents + (right.equity_cents - left.equity_cents) * weight;
+    return { x: 72 + index * 25, y: 192 - (equity - min) / (max - min) * 162 };
+  });
+  const point = ({ x, y }: { x: number; y: number }) => `${x.toFixed(2)} ${y.toFixed(2)}`;
+  const line = "M" + point(coordinates[0]) + coordinates.slice(1).map((next, index) => {
+    const before = coordinates[index];
+    const middle = (next.x + before.x) / 2;
+    return ` C${middle.toFixed(2)} ${before.y.toFixed(2)} ${middle.toFixed(2)} ${next.y.toFixed(2)} ${point(next)}`;
+  }).join("");
+  const area = line + " L672 192 L72 192 Z";
+  return <svg className="equity-morph" viewBox="0 0 690 226" role="img" aria-label="Portfolio equity">
+    <title>{cash(first.equity_cents)} to {cash(last.equity_cents)} over the selected timeframe</title>
+    <defs><linearGradient id="portfolio-equity-fill" x2="0" y2="1">
+      <stop offset="0%" stopColor="#2ca9ed" stopOpacity=".45" /><stop offset="100%" stopColor="#2ca9ed" stopOpacity=".03" />
+    </linearGradient></defs>
+    {[0, .5, 1].map(fraction => <g key={fraction}><line x1="72" x2="672" y1={192 - fraction * 162} y2={192 - fraction * 162} />
+      <text x="65" y={196 - fraction * 162} textAnchor="end">{cash(min + (max - min) * fraction)}</text></g>)}
+    <path className="equity-area" d={area} style={{ "--equity-path": `path("${area}")` } as React.CSSProperties} />
+    <path className="equity-line" d={line} style={{ "--equity-path": `path("${line}")` } as React.CSSProperties} />
+    <text x="72" y="215">{new Date(first.time_ms).toISOString().slice(0, 10)}</text>
+    <text x="672" y="215" textAnchor="end">{new Date(last.time_ms).toISOString().slice(0, 10)}</text>
+  </svg>;
+}

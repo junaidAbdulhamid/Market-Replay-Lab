@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 import { PaperTicket } from "./execution-motion";
 import { TickChart } from "./tick-chart";
 import { Chart } from "./chart";
@@ -24,6 +25,15 @@ export function MarketExplorer({ datasets, refresh }: { datasets: Dataset[]; ref
   const [expanded, setExpanded] = useState(false);
   const [ticketLimit, setTicketLimit] = useState<number>();
   const instrumentDialog = useRef<HTMLDialogElement>(null);
+  function expandInstrument() {
+    const open = () => {
+      flushSync(() => { setTicketLimit(undefined); setExpanded(true); });
+      instrumentDialog.current?.showModal();
+    };
+    if (document.startViewTransition && !window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+      document.startViewTransition(open);
+    else open();
+  }
   const [tickPage, setTickPage] = useState<{ key: string; ticks: Market[]; limited: boolean }>();
   const [tickError, setTickError] = useState("");
   const [tickCursor, setTickCursor] = useState(0);
@@ -237,7 +247,7 @@ export function MarketExplorer({ datasets, refresh }: { datasets: Dataset[]; ref
                 const close = rows?.at(-1)?.close;
                 const change = open && close ? close - open : undefined;
                 return <tr key={value} data-active={value === instrument}>
-                  <td><button aria-pressed={value === instrument} onClick={() => { setSymbol(value); resetInspection(); }}>{value}</button></td>
+                  <td><button className={value === instrument && !expanded ? "instrument-transition-name" : undefined} aria-pressed={value === instrument} onClick={() => { setSymbol(value); resetInspection(); }}>{value}</button></td>
                   <td>{close === undefined ? "—" : cash(close)}</td>
                   <td data-direction={change === undefined ? undefined : change >= 0 ? "up" : "down"}>{change === undefined ? "—" : (change > 0 ? "+" : "") + cash(change)}</td>
                   <td data-direction={change === undefined ? undefined : change >= 0 ? "up" : "down"}>{change === undefined || !open ? "—" : `${(change / open * 100).toFixed(2)}%`}</td>
@@ -245,7 +255,7 @@ export function MarketExplorer({ datasets, refresh }: { datasets: Dataset[]; ref
               })}</tbody></table>
             <div className="instrument-detail">
               <div className="panel-head"><h2>{instrument}</h2><button type="button" aria-haspopup="dialog" disabled={!validRange}
-                onClick={() => { setTicketLimit(undefined); setExpanded(true); instrumentDialog.current?.showModal(); }}>Expand instrument</button></div><small>{dataset.provenance.provider} · {dataset.provenance.mode}</small>
+                onClick={expandInstrument}>Expand instrument</button></div><small>{dataset.provenance.provider} · {dataset.provenance.mode}</small>
               {last && first && <><p className="last-price">{cash(last.close)} <small>USD</small></p>
                 <div className="window-range"><span>{cash(rangeLow)}</span><small>Selected range</small><span>{cash(rangeHigh)}</span></div>
                 <meter aria-label="Last close within selected range" min={rangeLow} max={Math.max(rangeLow + 1, rangeHigh)} value={last.close} />
@@ -263,7 +273,7 @@ export function MarketExplorer({ datasets, refresh }: { datasets: Dataset[]; ref
       </div>
       <dialog ref={instrumentDialog} className="instrument-dialog" aria-labelledby="expanded-instrument"
         onClose={() => setExpanded(false)}>
-        <div className="panel-head"><h2 id="expanded-instrument">{instrument} · Chart and paper ticket</h2>
+        <div className="panel-head"><h2 id="expanded-instrument" className={expanded ? "instrument-transition-name" : undefined}>{instrument} · Chart and paper ticket</h2>
           <button onClick={() => instrumentDialog.current?.close()}>Close instrument</button></div>
         {expanded && instrument && dataset && start && end && <div className="instrument-dialog-grid">
           <section><h2>Recorded market</h2>
