@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test("market inspector filters before paging and handles invalid ranges", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/marketdata");
   await expect(page.getByRole("img", { name: "DEMO candle and volume chart" })).toBeVisible();
   await page.getByLabel("Event type").selectOption("quote");
   const inspector = page.locator("section").filter({ has: page.getByRole("heading", { name: "Event inspector" }) });
@@ -20,7 +20,7 @@ test("market inspector filters before paging and handles invalid ranges", async 
 });
 
 test("strategy drafts survive switching and invalid values prevent configuration", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/marketdata");
   await page.getByRole("button", { name: "Strategy Studio" }).click();
   const quantity = page.getByRole("spinbutton", { name: "quantity", exact: true });
   const configure = page.getByRole("button", { name: "Configure backtest" });
@@ -49,7 +49,7 @@ test("strategy drafts survive switching and invalid values prevent configuration
 test("market data failures show useful errors and recover on reload", async ({ page }) => {
   await page.route("**/api/lab/datasets/*/events?**", route =>
     route.fulfill({ status: 503, json: { detail: "Market storage unavailable" } }));
-  await page.goto("/");
+  await page.goto("/marketdata");
   await expect(page.getByText("Chart data unavailable.", { exact: false })).toBeVisible();
   await expect(page.getByText("Market storage unavailable", { exact: true })).toBeVisible();
   await page.unroute("**/api/lab/datasets/*/events?**");
@@ -73,7 +73,7 @@ test("replay only exposes observations reached and proxy preserves run idempoten
   const mismatch = await request.post("/api/lab/backtests", { headers, data: { ...config, quantity: 9 } });
   expect(mismatch.status()).toBe(422);
   await expect.poll(async () => (await (await request.get("/api/lab/backtests/" + id)).json()).status).toBe("completed");
-  await page.goto("/");
+  await page.goto("/marketdata");
   await page.getByRole("button", { name: "Replay", exact: true }).click();
   await page.getByRole("combobox", { name: "Selected run" }).selectOption(id);
   await expect(page.getByLabel("Visible market observations")).toHaveText("1 observations");
@@ -87,7 +87,7 @@ test("replay only exposes observations reached and proxy preserves run idempoten
 
 test("recorded ticks form one candle, share the clock and respect reduced motion", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
+  await page.goto("/marketdata");
   await expect(page.getByRole("img", { name: "DEMO candle and volume chart" })).toBeVisible();
   const time = Date.UTC(2025, 0, 1, 18);
   await page.route("**/api/lab/datasets/*/events?**", route => {
@@ -120,7 +120,7 @@ test("recorded ticks form one candle, share the clock and respect reduced motion
 });
 
 test("watchlist expansion opens a chart ticket and a full slide produces a paper partial fill", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/marketdata");
   await expect(page.getByRole("img", { name: "DEMO candle and volume chart" })).toBeVisible();
   await page.getByRole("button", { name: "Expand instrument" }).click();
   const dialog = page.getByRole("dialog");

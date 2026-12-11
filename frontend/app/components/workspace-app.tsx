@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Chart } from "./components/chart";
-import { MarketExplorer } from "./components/market";
-import { Analytics, EventTable, FilledOrders, metric, Orders, PortfolioView, ReplayView, RiskView } from "./components/results";
-import { api, label, type Comparison, type Dataset, type Point, type Run, type RunConfig, type Strategy } from "./components/types";
+import { Chart } from "./chart";
+import { MarketExplorer } from "./market";
+import { Analytics, EventTable, FilledOrders, metric, Orders, PortfolioView, ReplayView, RiskView } from "./results";
+import { api, label, type Comparison, type Dataset, type Point, type Run, type RunConfig, type Strategy } from "./types";
 
-import { OptimizationView } from "./components/optimization";
-import { WorkspaceNav, type Workspace } from "./components/workspace-nav";
+import { OptimizationView } from "./optimization";
+import { WorkspaceNav, type Workspace } from "./workspace-nav";
 
 function PythonSource({ source }: { source: string }) {
   return <pre className="source-list"><code>{source.trimEnd().split("\n").map((line, row) => (
@@ -208,10 +208,10 @@ function ComparisonView({ runs, rerun }: { runs: Run[]; rerun: (config: RunConfi
   </>;
 }
 
-export default function Home() {
+export default function WorkspaceApp({ initialWorkspace = "Market Data" }: { initialWorkspace?: Workspace }) {
   const surface = useRef<HTMLElement>(null);
   const [compact, setCompact] = useState(false);
-  const [view, setView] = useState<Workspace>("Market Data");
+  const [view, setView] = useState<Workspace>(initialWorkspace);
   const [datasets, setDatasets] = useState<Dataset[]>([]);
   const [catalog, setCatalog] = useState<Strategy[]>([]);
   const [strategy, setStrategy] = useState("moving_average");
@@ -299,7 +299,15 @@ export default function Home() {
     return () => animation?.cancel();
   }, [view]);
 
-  return <div className="shell" data-compact={compact}>
+  return <>
+        <link rel="stylesheet" href="/workbench.css" />
+        <header className="masthead">
+          <strong><svg aria-hidden="true" width="28" height="28" viewBox="0 0 28 28" fill="none">
+            <path d="M3 20 9 9l5 8 5-11 6 5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>Market Replay Lab</strong>
+          <span className="paper-mode">PAPER MODE</span>
+        </header>
+  <div className="shell" data-compact={compact}>
     <WorkspaceNav view={view} compact={compact} toggle={() => setCompact(value => !value)}
       select={item => { setView(item); setStartReplay(undefined); }} />
     <main ref={surface} className="workspace" data-workspace={view}>
@@ -350,5 +358,5 @@ export default function Home() {
           initialEvent={startReplay} result={current.result} runId={current.id} exchangeOnly={view === "Exchange"} />}
       </>}
     </main>
-  </div>;
+  </div></>;
 }

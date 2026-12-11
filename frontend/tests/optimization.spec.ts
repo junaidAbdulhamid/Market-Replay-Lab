@@ -11,7 +11,7 @@ test("runs a real study, shows fold scores and evaluates the winner on a reserve
     strategy: "moving_average", short: 3, long: 8, capital_cents: 10_000_000 + Date.now() % 10_000_000,
   } })).json();
   await expect.poll(async () => (await (await request.get("/api/lab/backtests/" + base.id)).json()).status).toBe("completed");
-  await page.goto("/");
+  await page.goto("/marketdata");
   await page.getByRole("button", { name: "Optimization", exact: true }).click();
   await page.getByLabel("Base backtest").selectOption(base.id);
   await page.getByLabel("Quantity", { exact: true }).fill("5, 10, 15");

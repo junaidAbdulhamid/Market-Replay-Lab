@@ -14,7 +14,7 @@ test("browse, configure, execute, inspect, and compare persisted results", async
   const errors: string[] = [];
   const capital = String(10_000_000 + Date.now() % 10_000_000);
   page.on("pageerror", error => errors.push(error.message));
-  await page.goto("/");
+  await page.goto("/marketdata");
   await expect(page.getByRole("heading", { name: "Market Data Explorer" })).toBeVisible();
   await expect(page.getByRole("img", { name: "DEMO candle and volume chart" })).toBeVisible();
   await page.getByRole("button", { name: "SIM", exact: true }).click();

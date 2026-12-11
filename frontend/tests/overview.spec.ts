@@ -1,0 +1,41 @@
+import { expect, test } from "@playwright/test";
+
+test("Overview matches the supplied geometry, data, and shell interactions", async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await expect(page.getByText("Workspace Overview", { exact: true }).first()).toBeVisible();
+  await expect(page.locator(".top")).toHaveCSS("height", "40px");
+  await expect(page.locator(".rail")).toHaveCSS("width", "48px");
+  await expect(page.locator(".ctx")).toHaveCSS("width", "204px");
+  await expect(page.locator(".status")).toHaveCSS("height", "22px");
+  expect(await page.locator(".main > .g1 > .g1").last().evaluate(node => node.getBoundingClientRect().width)).toBe(322);
+  const leftHeights = await page.locator(".main > .g1 > .g1").first().locator(":scope > .p").evaluateAll(nodes =>
+    nodes.map(node => node.getBoundingClientRect().height));
+  expect(leftHeights[0]).toBe(238);
+  expect(leftHeights.at(-1)).toBe(150);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(900);
+  await expect(page.getByText("98 runs · 91 completed · 4 failed · 3 cancelled")).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: info.outputPath("workspace-overview.png") });
+  await page.getByRole("button", { name: "Toggle navigation panel" }).click();
+  await expect(page.locator(".ctx")).toHaveCount(0);
+  await page.keyboard.press("Control+b");
+  await expect(page.locator(".ctx")).toBeVisible();
+  await page.keyboard.press("Control+k");
+  const input = page.getByPlaceholder("Search pages, strategies, instruments, experiments, orders, research…");
+  await expect(input).toBeFocused();
+  await expect(page.locator(".pi")).toHaveCount(9);
+  await input.fill("ord");
+  await expect(page.locator(".pi .pg").filter({ hasText: /^Order$/ })).toHaveCount(2);
+  await page.locator(".scrim").click({ position: { x: 8, y: 8 } });
+  await expect(input).toHaveCount(0);
+  await page.keyboard.press("Control+k");
+  await expect(input).toHaveValue("");
+  await input.fill("market data");
+  await page.locator(".pi").getByText("Market Data", { exact: true }).click();
+  await expect(page).toHaveURL(/\/market-data$/);
+  await expect(page.getByText("Watchlist", { exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});

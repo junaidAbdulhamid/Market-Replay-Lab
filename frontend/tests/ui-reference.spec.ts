@@ -23,7 +23,7 @@ test("render all ten Module 1 reference workspaces", async ({ page, request }, i
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/");
+  await page.goto("/marketdata");
   const nav = page.getByRole("navigation", { name: "Workspace" });
 
   async function capture(index: string, tab: string, landmark: string) {
@@ -99,7 +99,7 @@ test("render all ten Module 1 reference workspaces", async ({ page, request }, i
 });
 
 test("navigation tracks the active workspace and supports keyboard and compact modes", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/marketdata");
   const nav = page.getByRole("navigation", { name: "Workspace" });
   const market = nav.getByRole("button", { name: "Market Data", exact: true });
   const strategy = nav.getByRole("button", { name: "Strategy Studio", exact: true });
