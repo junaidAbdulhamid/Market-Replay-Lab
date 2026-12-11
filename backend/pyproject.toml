@@ -9,6 +9,15 @@ dependencies = [
     "uvicorn>=0.34,<1",
 ]
 
+[project.optional-dependencies]
+optimization = [
+    "numpy>=1.26,<3",
+    "optuna>=4,<5",
+    "ray>=2.45,<3",
+    "scikit-learn>=1.4,<2",
+    "temporalio>=1.10,<2",
+]
+
 [dependency-groups]
 dev = ["httpx>=0.28,<1"]
 

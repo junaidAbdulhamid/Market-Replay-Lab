@@ -12,7 +12,7 @@ from .risk import Limits, RiskGate
 from .strategies import Strategy, StrategyContext
 
 
-def run(config: BacktestConfig, events: list[dict], progress) -> dict:
+def run(config: BacktestConfig, events: list[dict], progress, *, warmup: list[dict] | None = None) -> dict:
     if not events or len(events) > 100_000:
         raise ValueError("A run requires between 1 and 100,000 market events")
     clock = Replay()
@@ -21,12 +21,20 @@ def run(config: BacktestConfig, events: list[dict], progress) -> dict:
     gate = RiskGate(book, portfolio, Limits(config.max_order_quantity, config.max_order_value_cents,
                                             config.max_position_quantity))
     strategy = Strategy(config.strategy, config.short, config.long, config.threshold_bps)
+    for event in warmup or []:
+        if event["time_ms"] >= config.start_ms:
+            raise ValueError("Warmup data must precede the scoring window")
+        strategy.on_market_event(event, StrategyContext(event["time_ms"], event["symbol"], 0, True))
+    # The strategy starts the scored interval flat. Its first eligible bar can
+    # enter an already established trend, as in a regular standalone backtest.
+    strategy.prior.clear()
     for event in events:
         clock.schedule(event["time_ms"], Priority.MARKET if event["kind"] == "quote" else Priority.CONTROL,
                        "market", event)
     clock.schedule(config.end_ms, Priority.FINAL, "finish", None)
+    revised = config.engine_version == "2"
     if config.stop_at_ms is not None:
-        clock.schedule(config.stop_at_ms, Priority.CONTROL, "stop", None)
+        clock.schedule(config.stop_at_ms, Priority.STOP if revised else Priority.CONTROL, "stop", None)
 
     marks = {}
     quotes_at = {}
@@ -37,6 +45,7 @@ def run(config: BacktestConfig, events: list[dict], progress) -> dict:
     day = None
     benchmark_open = None
     processed = 0
+    peak_observed = {"exposure_bps": 0, "daily_loss_bps": 0, "max_position_quantity": 0, "quote_age_ms": 0}
 
     def audit(order):
         key = order.intent.order_id
@@ -46,6 +55,9 @@ def run(config: BacktestConfig, events: list[dict], progress) -> dict:
         gate.settle(order)
         if record["status"] != order.status.value:
             strategy.on_order_update(order)
+            if revised and order.status in (Status.CANCELLED, Status.EXPIRED) and not order.fills:
+                history.append({"time_ms": clock.time, "kind": order.status.value, "symbol": order.intent.symbol,
+                                "order_id": key, "quantity": order.remaining})
         for fill in order.fills[old_count:]:
             quote = book.exchange.quotes[order.intent.symbol]
             details = asdict(fill) | {"symbol": order.intent.symbol, "side": order.intent.side,
@@ -61,6 +73,19 @@ def run(config: BacktestConfig, events: list[dict], progress) -> dict:
         record["history"] = order.history
         record["had_partial"] = any(status == Status.PARTIAL.value for _, status in order.history)
 
+    def stop(reason: str) -> None:
+        gate.stop()
+        history.append({"kind": "kill_switch", "time_ms": clock.time, "reason": reason})
+        for order in book.orders.values():
+            audit(order)
+
+    def enforce_loss_limit(equity: int) -> None:
+        if gate.stopped:
+            return
+        if ((day_open - equity) * 10_000 >= day_open * config.daily_loss_bps
+                or (peak - equity) * 10_000 >= peak * config.drawdown_bps):
+            stop("Loss or drawdown limit")
+
     for event in clock:
         if event.kind == "finish":
             break
@@ -69,10 +94,7 @@ def run(config: BacktestConfig, events: list[dict], progress) -> dict:
             day = now // 86_400_000
             day_open = portfolio.snapshot(marks)["equity_cents"]
         if event.kind == "stop":
-            gate.stop()
-            history.append({"kind": "kill_switch", "time_ms": now, "reason": "Scheduled emergency stop"})
-            for order in book.orders.values():
-                audit(order)
+            stop("Scheduled emergency stop")
         elif event.kind == "order_arrival":
             order = book.orders[event.data]
             if order.status != Status.IN_TRANSIT:
@@ -85,12 +107,15 @@ def run(config: BacktestConfig, events: list[dict], progress) -> dict:
             else:
                 book.arrive(event.data)
             audit(order)
+            if revised:
+                enforce_loss_limit(portfolio.snapshot(marks)["equity_cents"])
         else:
             market = event.data
             symbol = market["symbol"]
             processed += 1
             history.append({"kind": market["kind"], "time_ms": now, "symbol": symbol,
-                            **{key: market[key] for key in ("bid", "ask", "bid_size", "ask_size", "close")}})
+                            **{key: market[key] for key in ("bid", "ask", "bid_size", "ask_size", "close")},
+                            **({"size": market["size"]} if market["kind"] == "trade" and "size" in market else {})})
             if market["kind"] == "quote":
                 marks[symbol] = (market["ask"] + market["bid"]) // 2
                 quotes_at[symbol] = now
@@ -106,12 +131,7 @@ def run(config: BacktestConfig, events: list[dict], progress) -> dict:
             snapshot = portfolio.snapshot(marks)
             equity = snapshot["equity_cents"]
             peak = max(peak, equity)
-            if not gate.stopped and ((day_open - equity) * 10_000 >= day_open * config.daily_loss_bps
-                                     or (peak - equity) * 10_000 >= peak * config.drawdown_bps):
-                gate.stop()
-                history.append({"kind": "kill_switch", "time_ms": now, "reason": "Loss or drawdown limit"})
-                for order in book.orders.values():
-                    audit(order)
+            enforce_loss_limit(equity)
             quantity = portfolio.positions.get(symbol, Position()).quantity
             pending = any(item.symbol == symbol for item in portfolio.reservations.values())
             side = strategy.on_market_event(market, StrategyContext(now, symbol, quantity, pending))
@@ -156,6 +176,8 @@ def run(config: BacktestConfig, events: list[dict], progress) -> dict:
                      "max_position_quantity": max((position.quantity for position in portfolio.positions.values()), default=0),
                      "quote_age_ms": max((now - quote_at for quote_at in quotes_at.values()), default=0),
                      "benchmark_return": marks[config.benchmark] / benchmark_open - 1 if benchmark_open else None}
+            for key in peak_observed:
+                peak_observed[key] = max(peak_observed[key], point[key])
             if curve and curve[-1]["time_ms"] == now:
                 point["drawdown"] = max(curve[-1]["drawdown"], point["drawdown"])
                 curve[-1] = point
@@ -175,11 +197,11 @@ def run(config: BacktestConfig, events: list[dict], progress) -> dict:
     risk = {
         "max_order_quantity": max((order["quantity"] for order in orders), default=0),
         "max_order_value_cents": max((order["quantity"] * order["limit_cents"] for order in orders), default=0),
-        "max_position_quantity": max((point["max_position_quantity"] for point in curve), default=0),
-        "max_exposure_bps": max((point["exposure_bps"] for point in curve), default=0),
-        "daily_loss_bps": max((point["daily_loss_bps"] for point in curve), default=0),
+        "max_position_quantity": peak_observed["max_position_quantity"],
+        "max_exposure_bps": peak_observed["exposure_bps"],
+        "daily_loss_bps": peak_observed["daily_loss_bps"],
         "drawdown_bps": round(max(point["drawdown"] for point in curve) * 10_000),
-        "stale_ms": max((point["quote_age_ms"] for point in curve), default=0),
+        "stale_ms": peak_observed["quote_age_ms"],
     }
     return {"orders": orders, "events": history, "curve": curve, "risk": risk,
             "positions": {symbol: asdict(position) | {"mark_cents": marks[symbol]}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { TickClock } from "../components/tick-chart";
 
 type ReplayEvent = {
   time_ms: number;
@@ -27,6 +28,7 @@ export default function Home() {
   const [step, setStep] = useState(0);
   const timeline = [...new Set(runs.flatMap(run => run.history.map(event => event.time_ms)))].sort((a, b) => a - b);
   const time = timeline[step];
+  const observedQuotes = runs[0]?.history.filter(event => event.kind === "quote" && event.time_ms <= time) ?? [];
 
   async function compare(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -74,6 +76,7 @@ export default function Home() {
           <button onClick={() => setStep(step - 1)} disabled={step === 0}>Previous</button>
           <button onClick={() => setStep(step + 1)} disabled={step === timeline.length - 1}>Step</button>
           <output>{time} ms</output>
+          <TickClock tickIndex={observedQuotes.length} time={observedQuotes.at(-1)?.time_ms} />
         </div>
         <div className="runs">
           {runs.map((run, index) => {

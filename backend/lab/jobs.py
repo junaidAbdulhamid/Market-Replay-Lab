@@ -31,18 +31,19 @@ def submit(config: BacktestConfig, key: str | None = None) -> dict:
     with data.connect() as db:
         db.execute("SELECT pg_advisory_xact_lock(14077)")
         existing = db.execute("SELECT * FROM runs WHERE id = %s", (run_id,)).fetchone()
-        if existing:
-            if existing["config"] != payload:
-                raise ValueError("Idempotency key already belongs to a different configuration")
-            if not key and existing["status"] in ("cancelled", "failed"):
-                return db.execute("""
-                    UPDATE runs SET status='queued', progress=0, error=NULL WHERE id=%s
-                    RETURNING id, config, status, progress, error, created_at
-                """, (run_id,)).fetchone()
+        if existing and existing["config"] != payload:
+            raise ValueError("Idempotency key already belongs to a different configuration")
+        retry = existing and not key and existing["status"] in ("cancelled", "failed")
+        if existing and not retry:
             return {k: v for k, v in existing.items() if k != "result"}
         count = db.execute("SELECT count(*) AS total FROM runs WHERE status IN ('queued','running')").fetchone()
         if count["total"] >= MAX_QUEUED:
             raise ValueError("Backtest queue is full")
+        if retry:
+            return db.execute("""
+                UPDATE runs SET status='queued', progress=0, error=NULL WHERE id=%s
+                RETURNING id, config, status, progress, error, created_at
+            """, (run_id,)).fetchone()
         return db.execute("""
             INSERT INTO runs (id,config,status) VALUES (%s,%s,'queued')
             RETURNING id, config, status, progress, error, created_at
@@ -83,7 +84,7 @@ def _process(row: dict, shutdown: Event) -> None:
                 raise Cancelled
 
     try:
-        config = BacktestConfig.model_validate(row["config"])
+        config = BacktestConfig.model_validate({"engine_version": "1", **row["config"]})
         events = data.query(config.dataset_id, config.symbols, config.start_ms, config.end_ms, limit=100_001)
         progress(0)
         result = run(config, events, progress)

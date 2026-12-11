@@ -9,8 +9,19 @@ def compare(a: dict, b: dict) -> dict:
     a_orders = {order["id"]: order for order in left["orders"]}
     b_orders = {order["id"]: order for order in right["orders"]}
 
+    def decision_positions(result):
+        return {event["order_id"]: position for position, event in enumerate(result["events"])
+                if event["kind"] == "decision" and "order_id" in event}
+
+    positions = decision_positions(left), decision_positions(right)
+
     def by_time(order_id):
-        return min(order["submitted_ms"] for order in (a_orders.get(order_id), b_orders.get(order_id)) if order), order_id
+        submitted = min(order["submitted_ms"] for order in (a_orders.get(order_id), b_orders.get(order_id)) if order)
+        # The identifier suffix is the dataset sequence. Lexical ordering would place :10 before :2.
+        sequence = order_id.rpartition(":")[2]
+        if sequence.isdecimal():
+            return submitted, int(sequence), order_id
+        return submitted, min((position[order_id] for position in positions if order_id in position), default=0), order_id
 
     aligned = sorted(a_orders.keys() | b_orders.keys(), key=by_time)
     shared_dataset = a["config"]["dataset_id"] == b["config"]["dataset_id"]
@@ -28,11 +39,20 @@ def compare(a: dict, b: dict) -> dict:
                 if not order:
                     return []
                 event_list = result["events"]
-                order_events = [event for event in event_list if event.get("order_id") == order_id]
-                end = max((event["time_ms"] for event in order_events), default=order["submitted_ms"])
-                quotes = [event for event in event_list if event["kind"] == "quote"
-                          and event.get("symbol") == order["symbol"] and event["time_ms"] <= end]
-                return sorted(quotes[-5:] + order_events, key=lambda event: event["time_ms"])
+                order_indices = [index for index, event in enumerate(event_list) if event.get("order_id") == order_id]
+                if not order_indices:
+                    return []
+                relevant = set(order_indices)
+                quote_index = None
+                last_order_index = order_indices[-1]
+                for index, event in enumerate(event_list):
+                    if index > last_order_index:
+                        break
+                    if event["kind"] == "quote" and event.get("symbol") == order["symbol"]:
+                        quote_index = index
+                    if index in relevant and quote_index is not None:
+                        relevant.add(quote_index)
+                return [event_list[index] for index in sorted(relevant)]
             order_difference = {"id": order_id, "a": first, "b": second,
                                 "evidence_a": evidence(left, first), "evidence_b": evidence(right, second)}
     return {

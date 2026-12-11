@@ -11,7 +11,7 @@ export type Market = {
 };
 
 export type Strategy = {
-  id: string; name: string; version: string; source: string; defaults: Record<string, number>;
+  id: string; name: string; version: string; source: string; defaults: Record<string, number>; limits: Record<string, { min: number; max: number }>;
 };
 
 export type RunConfig = {
@@ -36,7 +36,7 @@ export type Order = {
 
 export type ReplayEvent = {
   time_ms: number; kind: string; symbol?: string; order_id?: string; reason?: string;
-  bid?: number; ask?: number; bid_size?: number; ask_size?: number;
+  size?: number; bid?: number; ask?: number; bid_size?: number; ask_size?: number;
   close?: number; quantity?: number; price_cents?: number; side?: string;
 };
 

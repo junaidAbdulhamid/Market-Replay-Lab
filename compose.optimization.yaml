@@ -1,0 +1,11 @@
+services:
+  temporal:
+    image: temporalio/temporal@sha256:ab03d4a30532dab7c630599232e4c85b860e8bc874e0d3cb839855d7c373ac00
+    user: "0:0"
+    command: ["server", "start-dev", "--ip", "0.0.0.0", "--db-filename", "/data/temporal.sqlite", "--headless"]
+    ports:
+      - "127.0.0.1:7233:7233"
+    volumes:
+      - temporal-data:/data
+volumes:
+  temporal-data:

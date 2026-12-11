@@ -8,6 +8,7 @@ from typing import Any, Iterator
 
 
 class Priority(IntEnum):
+    STOP = -1
     MARKET = 0
     CONTROL = 1
     ARRIVAL = 2

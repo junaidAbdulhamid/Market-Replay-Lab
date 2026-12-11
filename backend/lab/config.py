@@ -3,18 +3,27 @@ from typing import Literal
 from pydantic import BaseModel, Field, model_validator
 
 
-class BacktestConfig(BaseModel):
-    engine_version: Literal["1"] = "1"
+class StrategyParameters(BaseModel):
+    short: int = Field(default=5, ge=1, le=200)
+    long: int = Field(default=15, ge=2, le=500)
+    threshold_bps: int = Field(default=20, ge=0, le=10_000)
+    quantity: int = Field(default=10, ge=1, le=100_000)
+
+    @model_validator(mode="after")
+    def validate_windows(self):
+        if self.short >= self.long:
+            raise ValueError("Short window must be below long window")
+        return self
+
+
+class BacktestConfig(StrategyParameters):
+    engine_version: Literal["1", "2"] = "2"
     dataset_id: str = Field(pattern=r"^[a-f0-9]{64}$")
     symbols: list[str] = Field(min_length=1, max_length=10)
     start_ms: int = Field(ge=0)
     end_ms: int = Field(ge=0)
     strategy: Literal["moving_average", "momentum", "mean_reversion"] = "moving_average"
     strategy_version: Literal["1"] = "1"
-    short: int = Field(default=5, ge=1, le=200)
-    long: int = Field(default=15, ge=2, le=500)
-    threshold_bps: int = Field(default=20, ge=0, le=10_000)
-    quantity: int = Field(default=10, ge=1, le=100_000)
     capital_cents: int = Field(default=10_000_000, ge=1, le=10**12)
     latency_ms: int = Field(default=0, ge=0, le=3_600_000)
     fee_cents: int = Field(default=0, ge=0, le=100_000)
@@ -31,8 +40,8 @@ class BacktestConfig(BaseModel):
 
     @model_validator(mode="after")
     def validate_config(self):
-        if self.end_ms <= self.start_ms or self.short >= self.long:
-            raise ValueError("End must follow start and short window must be below long window")
+        if self.end_ms <= self.start_ms:
+            raise ValueError("End must follow start")
         if len(set(self.symbols)) != len(self.symbols):
             raise ValueError("Duplicate instruments")
         if self.benchmark is not None and self.benchmark not in self.symbols:

@@ -13,6 +13,8 @@ from .comparison import compare
 from .config import BacktestConfig
 from .fixture import compare_fixture, run_fixture
 from .strategies import catalog
+from .paper_ticket import PaperTicket, evaluate as evaluate_ticket
+from .optimization_api import router as optimization_router
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +38,7 @@ async def lifespan(app):
 
 
 app = FastAPI(title="Market Replay Lab", lifespan=lifespan)
+app.include_router(optimization_router)
 
 
 class FixtureRequest(BaseModel):
@@ -65,6 +68,8 @@ def call(operation, *args):
         raise HTTPException(422, str(error)) from error
     except URLError as error:
         raise HTTPException(502, f"Market data provider request failed ({getattr(error, 'code', 'connection')})") from error
+    except TimeoutError as error:
+        raise HTTPException(504, "Market data provider timed out") from error
     except psycopg.OperationalError as error:
         raise HTTPException(503, "PostgreSQL unavailable. Start the local database and restart the API.") from error
 
@@ -90,9 +95,18 @@ def datasets():
 
 
 @app.get("/api/v1/datasets/{version}/events")
-def dataset_events(version: str, symbol: str, start: int, end: int,
-                   limit: int = Query(3000, ge=1, le=10_000)):
-    return call(data.query, version, [symbol], start, end, limit)
+def dataset_events(version: str, symbol: str, start: int = Query(ge=0), end: int = Query(ge=0),
+                   limit: int = Query(3000, ge=1, le=10_000),
+                   kind: Literal["bar", "quote", "trade"] | None = None,
+                   offset: int = Query(0, ge=0, le=300_000)):
+    if end < start:
+        raise HTTPException(422, "End must be at or after start")
+    if not data.valid_symbol(symbol):
+        raise HTTPException(422, "Select a valid uppercase equity symbol")
+    metadata = call(data.dataset, version)
+    if symbol not in metadata["symbols"]:
+        raise HTTPException(404, "Instrument unavailable in this dataset")
+    return call(data.query, version, [symbol], start, end, limit, kind, offset)
 
 
 @app.post("/api/v1/datasets/import", status_code=201)
@@ -132,3 +146,9 @@ def read_backtest(run_id: str):
 @app.post("/api/v1/backtests/{run_id}/cancel")
 def cancel_backtest(run_id: str):
     return call(jobs.cancel, run_id)
+
+
+
+@app.post("/api/v1/paper-ticket")
+def paper_ticket(request: PaperTicket):
+    return call(evaluate_ticket, request)

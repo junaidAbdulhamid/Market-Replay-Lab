@@ -20,3 +20,12 @@ FastAPI serves OpenAPI at `/openapi.json` and an interactive reference at `/docs
 A run configuration pins the dataset ID, symbols, date range, strategy and version, indicator settings, order size, capital, execution settings, benchmark, and risk limits. Use POST with a copied configuration and one changed field for a controlled experiment.
 
 Alpaca provider references are [historical stock data](https://docs.alpaca.markets/us/docs/historical-stock-data-1), [bars](https://docs.alpaca.markets/us/reference/stockbars), [quotes](https://docs.alpaca.markets/us/reference/stockquotes-1), and [trades](https://docs.alpaca.markets/us/reference/stocktrades-1).
+
+Market event reads accept optional `kind` (`bar`, `quote`, or `trade`) and bounded `offset` parameters. The server filters by event type before applying pagination. The strategy catalog exposes the parameter defaults and numeric bounds used by backtest validation.
+
+### Strategy Optimization
+
+- `GET /api/v1/optimization` lists studies and completed trial counts.
+- `POST /api/v1/optimization` accepts a base backtest configuration, grid or Bayesian search, candidate values, trial count, worker slots, fold count, seed, and objective. It returns HTTP 202 and accepts an optional `Idempotency-Key`.
+- `GET /api/v1/optimization/{id}` returns study status, dispatched trials, committed fold metrics, and the winning trial's holdout result when complete.
+- `POST /api/v1/optimization/{id}/cancel` fences result writes and signals cancellation through the persisted study state.

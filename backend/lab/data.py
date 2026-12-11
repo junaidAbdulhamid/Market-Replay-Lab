@@ -131,13 +131,16 @@ def list_datasets() -> list[dict]:
         return db.execute("SELECT * FROM datasets ORDER BY start_ms, id").fetchall()
 
 
-def query(version: str, symbols: list[str], start: int, end: int, limit: int = 100_000) -> list[dict]:
+def query(version: str, symbols: list[str], start: int, end: int, limit: int = 100_000,
+          kind: str | None = None, offset: int = 0, *, latest: bool = False) -> list[dict]:
     metadata = dataset(version)
     with duckdb.connect() as analytics:
-        cursor = analytics.execute("""
+        order = "time_ms DESC, sequence DESC" if latest else "time_ms, sequence"
+        cursor = analytics.execute(f"""
             SELECT * FROM read_parquet(?) WHERE symbol = ANY(?) AND time_ms BETWEEN ? AND ?
-            ORDER BY time_ms, sequence LIMIT ?
-        """, [str(ROOT / (metadata["id"] + ".parquet")), symbols, start, end, limit])
+            AND (? IS NULL OR kind = ?)
+            ORDER BY {order} LIMIT ? OFFSET ?
+        """, [str(ROOT / (metadata["id"] + ".parquet")), symbols, start, end, kind, kind, limit, offset])
         fields = [column[0] for column in cursor.description]
         return [dict(zip(fields, row)) for row in cursor.fetchall()]
 

@@ -4,6 +4,7 @@ import inspect
 from collections import defaultdict, deque
 from dataclasses import dataclass
 
+from .config import StrategyParameters
 from .exchange import Fill
 from .orders import Order
 
@@ -66,6 +67,9 @@ class Strategy:
 
 
 def catalog() -> list[dict]:
+    schema = StrategyParameters.model_json_schema()["properties"]
+    limits = {key: {"min": value["minimum"], "max": value["maximum"]} for key, value in schema.items()}
+    defaults = StrategyParameters().model_dump()
     return [{"id": name, "name": title, "version": "1", "source": inspect.getsource(Strategy),
-             "defaults": {"short": 5, "long": 15, "threshold_bps": 20, "quantity": 10}}
+             "defaults": defaults, "limits": limits}
             for name, title in NAMES.items()]

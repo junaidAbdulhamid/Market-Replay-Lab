@@ -53,3 +53,24 @@ npx playwright test
 ```
 
 See the [roadmap](docs/roadmap.md), [UI inspiration](docs/ui-inspiration.md), [architecture](docs/architecture.md), [simulation assumptions](docs/simulation-assumptions.md), [API reference](docs/api-reference.md), and [project log](docs/project-log.md).
+
+## Run Strategy Optimization
+
+Start the local development Temporal service in addition to PostgreSQL.
+
+```sh
+docker compose -f compose.yaml -f compose.optimization.yaml up -d temporal
+```
+
+Install the optimization extra. From `backend/`, start the API and then the optimization worker in separate terminals with the same database and dataset environment variables.
+
+```sh
+TEMPORAL_ADDRESS=127.0.0.1:7233 uv run --locked --extra optimization uvicorn lab.api:app
+TEMPORAL_ADDRESS=127.0.0.1:7233 uv run --locked --extra optimization python -m lab.optimization_worker
+```
+
+The worker starts Ray locally by default. Set `RAY_ADDRESS` to attach to a Ray cluster with the same Python dependencies and application code. The worker reads Parquet once and passes the dataset through Ray's object store. The Compose Temporal service is a development service with a SQLite volume.
+
+Complete a backtest, open **Optimization**, choose a base run, then enter candidate values and start the study. Grid search evaluates every combination. Bayesian TPE uses completed earlier batches to propose candidates. Every validation fold receives only preceding bars for indicator warmup and starts with fresh capital. The final chronological window scores the winning trial only.
+
+With the worker running, set `MARKET_REPLAY_TEST_OPTIMIZATION=1` and `TEMPORAL_ADDRESS` when running Playwright to include the distributed path. Use a disposable database and dataset directory for testing.

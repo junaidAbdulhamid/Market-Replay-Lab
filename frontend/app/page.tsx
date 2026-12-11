@@ -1,15 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Chart } from "./components/chart";
 import { MarketExplorer } from "./components/market";
 import { Analytics, EventTable, FilledOrders, metric, Orders, PortfolioView, ReplayView, RiskView } from "./components/results";
 import { api, label, type Comparison, type Dataset, type Point, type Run, type RunConfig, type Strategy } from "./components/types";
 
-const workspace = ["Market Data", "Strategy Studio", "Backtesting", "Analytics", "Experiments", "Replay",
-  "Exchange", "Orders", "Portfolio", "Risk Center"] as const;
-type Workspace = typeof workspace[number];
+import { OptimizationView } from "./components/optimization";
+import { WorkspaceNav, type Workspace } from "./components/workspace-nav";
 
 function PythonSource({ source }: { source: string }) {
   return <pre className="source-list"><code>{source.trimEnd().split("\n").map((line, row) => (
@@ -21,33 +20,51 @@ function PythonSource({ source }: { source: string }) {
   ))}</code></pre>;
 }
 
-function StrategyStudio({ catalog, selected, select, configure, values, openBacktest, run }: {
+function strategyIssue(strategy: Strategy | undefined, values: Record<string, number>) {
+  if (!strategy) return "Select an available strategy.";
+  for (const [key, { min, max }] of Object.entries(strategy.limits)) {
+    if (!Number.isInteger(values[key]) || values[key] < min || values[key] > max)
+      return `${label(key)} must be a whole number between ${min} and ${max}.`;
+  }
+  return values.short >= values.long ? "Short window must be below long window." : "";
+}
+
+function StrategyStudio({ catalog, selected, select, configure, values, openBacktest, run, runs, selectRun }: {
   catalog: Strategy[]; selected: string; select: (value: string) => void;
-  configure: (key: string, value: number) => void; values: Record<string, number>; openBacktest: () => void; run: Run | null;
+  configure: (key: string, value: number) => void; values: Record<string, number>; openBacktest: () => void; run: Run | null; runs: Run[]; selectRun: (id: string) => void;
 }) {
   const strategy = catalog.find(item => item.id === selected);
-  const logs = run?.config.strategy === selected ? run.result?.events.filter(event =>
+  const issue = strategyIssue(strategy, values);
+  const matching = runs.filter(item => item.status === "completed" && item.config.strategy === selected);
+  const selectedRun = run && matching.some(item => item.id === run.id) ? run : null;
+  const logs = selectedRun ? selectedRun.result?.events.filter(event =>
     event.kind === "decision" || event.kind === "risk").slice(-30) : undefined;
   return <><h1>Strategy Studio</h1><div className="studio">
     <section><h2>Strategies</h2>{catalog.map(item => <button key={item.id} className="watch" aria-pressed={item.id === selected}
-      onClick={() => { select(item.id); Object.entries(item.defaults).forEach(([key, value]) => configure(key, value)); }}>{item.name}</button>)}</section>
-    <section><h2>Trusted Python source</h2>{strategy ? <><p>{strategy.name} · Version {strategy.version}</p>
+      onClick={() => select(item.id)}>{item.name}</button>)}</section>
+    <section className="studio-editor"><h2>Trusted Python source</h2>{strategy ? <><p>{strategy.name} · Version {strategy.version}</p>
       <PythonSource source={strategy.source} /></> : <p>No strategy available.</p>}</section>
     <section><h2>Parameters</h2><div className="field-stack">
-      {Object.entries(values).map(([key, value]) => <label key={key}>{label(key)}
-        <input type="number" min={key === "threshold_bps" ? 0 : 1} value={value} onChange={e => configure(key, Number(e.target.value))} />
+      {Object.entries(strategy?.limits ?? {}).map(([key, { min, max }]) => <label key={key}>{label(key)}
+        <input type="number" min={min} max={max} step={1} value={Number.isFinite(values[key]) ? values[key] : ""}
+          onChange={e => configure(key, e.target.valueAsNumber)} />
       </label>)}
-      {values.short >= values.long && <p role="alert">Short window must be below long window.</p>}
-      <button disabled={values.short >= values.long || !strategy} onClick={openBacktest}>Configure backtest</button>
+      {issue && <p role="alert">{issue}</p>}
+      <button disabled={Boolean(issue)} onClick={openBacktest}>Configure backtest</button>
       <small>Strategy version history · {strategy?.version ?? "Unavailable"}</small>
     </div></section>
-  </div><section><h2>Strategy logs</h2>
-    {logs?.length ? <EventTable events={logs} /> : <p>Select a completed run of this strategy to inspect recorded decisions and risk events.</p>}
+  </div><section><div className="panel-head"><h2>Strategy logs</h2>
+    <label>Completed strategy run<select value={selectedRun?.id ?? ""} onChange={e => selectRun(e.target.value)}>
+      <option value="">Select completed run</option>
+      {matching.map(item => <option key={item.id} value={item.id}>{item.id.slice(0, 12)} · v{item.config.strategy_version}</option>)}
+    </select></label></div>
+    {logs?.length ? <EventTable events={logs} /> : <p>{selectedRun ? "This run recorded no decisions or risk events." :
+      "Select a completed run of this strategy to inspect recorded decisions and risk events."}</p>}
   </section></>;
 }
 
 function BacktestForm({ datasets, strategy, parameters, submit }: {
-  datasets: Dataset[]; strategy: string; parameters: Record<string, number>; submit: (config: RunConfig) => Promise<void>;
+  datasets: Dataset[]; strategy: Strategy | undefined; parameters: Record<string, number>; submit: (config: RunConfig) => Promise<void>;
 }) {
   const [datasetId, setDatasetId] = useState("");
   const dataset = datasets.find(item => item.id === datasetId) ?? datasets[0];
@@ -64,7 +81,7 @@ function BacktestForm({ datasets, strategy, parameters, submit }: {
   ] as const;
   async function run(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!dataset) return;
+    if (!dataset || !strategy || strategyIssue(strategy, parameters)) return;
     const form = new FormData(event.currentTarget);
     const values = Object.fromEntries(fields.map(([, name]) => [name, Number(form.get(name))]));
     const from = String(form.get("start"));
@@ -73,7 +90,7 @@ function BacktestForm({ datasets, strategy, parameters, submit }: {
     const end = Math.min(dataset.end_ms, new Date(to + "Z").getTime() + 59_999);
     setPending(true);
     try {
-      await submit({ ...parameters, ...values, strategy, strategy_version: "1", dataset_id: dataset.id,
+      await submit({ ...parameters, ...values, strategy: strategy.id, strategy_version: strategy.version, dataset_id: dataset.id,
         symbols: selected, start_ms: start, end_ms: end, stop_at_ms: null,
         benchmark: String(form.get("benchmark")) || null } as RunConfig);
     } finally {
@@ -96,8 +113,8 @@ function BacktestForm({ datasets, strategy, parameters, submit }: {
       <details><summary>Risk limits</summary><div className="field-stack">
         {fields.slice(4).map(([title, name, value]) => <label key={name}>{title}<input name={name} type="number" min={1} defaultValue={value} required /></label>)}
       </div></details>
-      <p>{label(strategy)} · {parameters.quantity} shares</p>
-      <button className="primary" disabled={pending || !selected.length || parameters.short >= parameters.long}>Run backtest</button>
+      <p>{strategy?.name ?? "Select a strategy"} · {parameters.quantity} shares</p>
+      <button className="primary" disabled={pending || !selected.length || Boolean(strategyIssue(strategy, parameters))}>Run backtest</button>
     </form> : <p>A dataset is required.</p>}
   </section>;
 }
@@ -141,7 +158,11 @@ function ComparisonView({ runs, rerun }: { runs: Run[]; rerun: (config: RunConfi
   return <><div className="workspace-title"><h1>Experiment Comparison</h1><Link href="/fixture">Synthetic latency demo ↗</Link></div>
     {finished.length < 2 && <p>Complete two backtests to compare them.</p>}
     <div className="toolbar">{[["Run A", a, setA], ["Run B", b, setB]].map(([title, value, setter]) =>
-      <label key={String(title)}>{String(title)}<select value={String(value)} onChange={e => (setter as (value: string) => void)(e.target.value)}>
+      <label key={String(title)}>{String(title)}<select value={String(value)} disabled={loading} onChange={e => {
+        (setter as (value: string) => void)(e.target.value);
+        setData(null);
+        setError("");
+      }}>
         <option value="">Select run</option>{finished.map(run => <option key={run.id} value={run.id}>{run.id.slice(0, 8)} · {run.config.latency_ms} ms</option>)}
       </select></label>)}
       <button className="primary" disabled={!a || !b || a === b || loading} onClick={load}>Compare completed runs</button>
@@ -188,15 +209,19 @@ function ComparisonView({ runs, rerun }: { runs: Run[]; rerun: (config: RunConfi
 }
 
 export default function Home() {
+  const surface = useRef<HTMLElement>(null);
+  const [compact, setCompact] = useState(false);
   const [view, setView] = useState<Workspace>("Market Data");
   const [datasets, setDatasets] = useState<Dataset[]>([]);
   const [catalog, setCatalog] = useState<Strategy[]>([]);
   const [strategy, setStrategy] = useState("moving_average");
-  const [params, setParams] = useState<Record<string, number>>({ short: 5, long: 15, threshold_bps: 20, quantity: 10 });
+  const [drafts, setDrafts] = useState<Record<string, Record<string, number>>>({});
+  const activeStrategy = catalog.find(item => item.id === strategy);
+  const params = { ...activeStrategy?.defaults, ...drafts[strategy] };
   const [runs, setRuns] = useState<Run[]>([]);
   const [selected, setSelected] = useState("");
   const [detail, setDetail] = useState<Run | null>(null);
-  const [startReplay, setStartReplay] = useState<number>();
+  const [startReplay, setStartReplay] = useState<{ time: number; kind?: string; order?: string }>();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [report, setReport] = useState("Overview");
@@ -215,17 +240,22 @@ export default function Home() {
     if (!selected) return;
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
+    let failures = 0;
     async function poll() {
       try {
         const run = await api<Run>("backtests/" + selected);
         if (!active) return;
+        if (failures) setError("");
+        failures = 0;
         setDetail(run);
         setRuns(previous => previous.some(item => item.id === run.id)
           ? previous.map(item => item.id === run.id ? { ...run, result: undefined } : item)
           : [{ ...run, result: undefined }, ...previous]);
         if (["queued", "running"].includes(run.status)) timer = setTimeout(poll, 350);
       } catch (failure) {
-        if (active) setError((failure as Error).message);
+        if (!active) return;
+        setError((failure as Error).message);
+        if (++failures < 4) timer = setTimeout(poll, 500 * failures);
       }
     }
     void poll();
@@ -255,32 +285,43 @@ export default function Home() {
       setError((failure as Error).message);
     }
   }
-  function jump(time: number) {
-    setStartReplay(time);
+  function jump(time: number, kind?: string, order?: string) {
+    setStartReplay({ time, kind, order });
     setView("Replay");
   }
 
-  return <div className="shell">
-    <nav aria-label="Workspace">
-      {workspace.map(item => <button key={item} aria-current={view === item ? "page" : undefined} onClick={() => { setView(item); setStartReplay(undefined); }}>{item}</button>)}
-      <Link href="/fixture">Synthetic demo ↗</Link>
-    </nav>
-    <main className="workspace">
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const animation = surface.current?.animate(
+      [{ opacity: 0.72, transform: "translateY(5px)" }, { opacity: 1, transform: "translateY(0)" }],
+      { duration: 240, easing: "cubic-bezier(.18,.7,.25,1)" },
+    );
+    return () => animation?.cancel();
+  }, [view]);
+
+  return <div className="shell" data-compact={compact}>
+    <WorkspaceNav view={view} compact={compact} toggle={() => setCompact(value => !value)}
+      select={item => { setView(item); setStartReplay(undefined); }} />
+    <main ref={surface} className="workspace" data-workspace={view}>
+      <div className="workspace-crumb"><span>Workspace</span><span aria-hidden="true">/</span><strong>{view}</strong></div>
       {error && <p role="alert" className="notice">{error}</p>}
       {loading && <p role="status">Loading workspace…</p>}
       {view === "Market Data" && <MarketExplorer datasets={datasets} refresh={refresh} />}
       {view === "Strategy Studio" && <StrategyStudio catalog={catalog} selected={strategy} select={setStrategy}
-        configure={(key, value) => setParams(previous => ({ ...previous, [key]: value }))} values={params} openBacktest={() => setView("Backtesting")} run={current} />}
+        configure={(key, value) => setDrafts(previous => ({ ...previous, [strategy]: { ...previous[strategy], [key]: value } }))} values={params} openBacktest={() => setView("Backtesting")} run={current} runs={runs} selectRun={setSelected} />}
       {view === "Experiments" && <ComparisonView runs={runs} rerun={submit} />}
-      {!["Market Data", "Strategy Studio", "Experiments"].includes(view) && <>
-        <div className="workspace-title"><h1>{view === "Backtesting" ? "Backtesting Lab" : view}</h1>
+      {view === "Optimization" && <OptimizationView runs={runs} />}
+      {!["Market Data", "Strategy Studio", "Experiments", "Optimization"].includes(view) && <>
+        <div className="workspace-title"><div className="workspace-heading"><h1>{view === "Backtesting" ? "Backtesting Lab" : view}</h1>
+          {view === "Exchange" && <p>Simulated market with order book, execution, and fill history</p>}
+          {view === "Replay" && <p>Inspect market events and execution in simulated time</p>}</div>
           <label>Selected run<select value={selected} onChange={e => setSelected(e.target.value)}>
             <option value="">Select run</option>
             {runs.map(run => <option key={run.id} value={run.id}>{run.id.slice(0, 8)} · {run.status}</option>)}
           </select></label>
         </div>
         {view === "Backtesting" && <div className="backtest-layout">
-          <div><BacktestForm datasets={datasets} strategy={strategy} parameters={params} submit={submit} /></div>
+          <div><BacktestForm datasets={datasets} strategy={activeStrategy} parameters={params} submit={submit} /></div>
           <div className="stack">
             {!current && <section><h2>Run results</h2><p>{selected ? "Loading run…" : "Submit a backtest or select a previous run."}</p></section>}
             {current && <section><div className="panel-head"><h2>Run status</h2><span className="badge" role="status">{current.status}</span></div>
@@ -305,8 +346,8 @@ export default function Home() {
         {current?.result && view === "Portfolio" && <PortfolioView key={current.id} result={current.result} />}
         {current?.result && view === "Risk Center" && <RiskView key={current.id} run={current} onReplay={jump}
           stop={time => submit({ ...current.config, stop_at_ms: time })} />}
-        {current?.result && (view === "Replay" || view === "Exchange") && <ReplayView key={current.id + view + startReplay}
-          initialTime={startReplay} result={current.result} exchangeOnly={view === "Exchange"} />}
+        {current?.result && (view === "Replay" || view === "Exchange") && <ReplayView key={current.id + view + JSON.stringify(startReplay)}
+          initialEvent={startReplay} result={current.result} runId={current.id} exchangeOnly={view === "Exchange"} />}
       </>}
     </main>
   </div>;

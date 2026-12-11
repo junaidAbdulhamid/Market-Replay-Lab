@@ -61,3 +61,23 @@ class BacktestTests(unittest.TestCase):
         self.assertEqual([run["filled"] for run in result["runs"]], [100, 40])
         self.assertEqual(result["arrival_quotes"][1]["time_ms"], 100)
         self.assertEqual(result["arrival_quotes"][1]["size"], 40)
+
+    def test_loss_limit_rechecks_after_fill_before_another_same_time_arrival(self):
+        config = self.config.model_copy(update={"engine_version": "2", "capital_cents": 100_000,
+                                                "fee_cents": 100, "daily_loss_bps": 50})
+        result = run(config, events(), lambda _: None)
+        fills = [event for event in result["events"] if event["kind"] == "fill"]
+        stops = [event for event in result["events"] if event["kind"] == "kill_switch"]
+        self.assertEqual([(fill["time_ms"], fill["quantity"], fill["price_cents"], fill["fee_cents"])
+                          for fill in fills], [(120_000, 10, 1021, 1000)])
+        self.assertEqual(stops[0]["time_ms"], 120_000)
+        self.assertEqual(result["curve"][-1]["cash_cents"], 88_790)
+        self.assertEqual(result["curve"][-1]["reserved_cents"], 0)
+        legacy = run(config.model_copy(update={"engine_version": "1"}), events(), lambda _: None)
+        self.assertEqual(sum(event["kind"] == "fill" for event in legacy["events"]), 2)
+
+    def test_scheduled_stop_precedes_matching_timestamp_decisions(self):
+        config = self.config.model_copy(update={"stop_at_ms": 120_000})
+        result = run(config, events(), lambda _: None)
+        self.assertFalse(any(event["kind"] == "fill" for event in result["events"]))
+        self.assertTrue(all(order["status"] == "rejected" for order in result["orders"]))

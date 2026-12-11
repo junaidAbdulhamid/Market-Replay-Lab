@@ -29,3 +29,34 @@
 - `npm run build` passed compilation and TypeScript checking.
 - `npx playwright test` passed both Chromium workflows against the production frontend, API, and local PostgreSQL, using the matching Chromium binary in a temporary cache.
 - External provider verification is blocked in this session because Alpaca credentials are absent. The synthetic historical workflow and provider adapter tests passed.
+
+### Market Data Explorer and Strategy Studio audit
+
+- Reproduced acceptance of reversed event dates, chart bars being filtered after the event cap, client-only event paging, and Strategy Studio drafts being reset when selecting a strategy.
+- Added server-side event kind filtering and bounded paging. Charts request bars separately from the inspector, and stale selections clear on instrument, date, or filter changes. The explorer reports chart caps and distinguishes failures from empty data.
+- Strategy Studio preserves drafts per strategy, uses defaults and bounds from the same schema as backtest submissions, passes the catalog version into the run, and lets the user select a completed run for decision and risk logs.
+- The audit used a disposable PostgreSQL database and temporary Parquet store. Authenticated Alpaca imports still require credentials and market data entitlement.
+- Baseline passed 17 backend and four Chromium tests. After remediation, 23 backend and seven Chromium tests passed, along with the production build and TypeScript checks. The browser suite submitted an edited strategy to the real local backtest worker and reopened its decision log.
+
+### Backtesting, Replay, and Simulated Execution audit
+
+- Reproduced a daily-loss breach where two arrivals filled at the same simulated timestamp and the stop ran only at the next market event. Engine version 2 stops after the breaching fill, cancels outstanding orders, and preserves the historical version 1 path for pinned runs.
+- The replay chart now limits observations to events processed through the cursor. Pending arrivals use processed decision and arrival events, and version 2 histories surface unfilled cancellations and expirations.
+- Backtest retries now honor queue capacity. The Next.js proxy forwards the idempotency key, and the run view retries transient polling failures with bounded backoff.
+- Used disposable PostgreSQL and temporary Parquet storage for baseline, regression, and browser tests. Production feed verification and load benchmarks were outside this audit.
+- Baseline passed 23 backend and seven Chromium tests. After remediation, 27 backend tests and eight Chromium tests passed. The production build and TypeScript checks passed. The new cancellation test confirmed no result was persisted after the cancellation of a running job.
+
+### Full Module 1 audit
+
+- Walked all ten workspaces and the synthetic demo in Chromium against isolated PostgreSQL and Parquet data. Baseline passed 27 backend and eight browser tests. After remediation, 30 backend and eight browser tests passed, including the expanded cross-workspace walkthrough. The production build and TypeScript checks passed.
+- Experiment Comparison now orders tied decisions by numeric dataset sequence, keeps the quote in force at each recorded order event, and clears stale comparisons when a selected run changes.
+- Order lifecycle and risk audit links target the matching replay event. Risk peaks include observations before same-timestamp snapshots are consolidated, and emergency stop inputs preserve milliseconds and validate the run window.
+- Verified P&L and execution metric reconciliation with independent fixtures. Clarified return histogram intervals and guarded portfolio allocation when equity is zero.
+- Authenticated Alpaca import and production-scale performance remain unverified.
+
+### Distributed Strategy Optimization
+
+- Implemented the Optimization workspace, bounded grid and batched Bayesian TPE studies, chronological expanding-history validation, a final winner-only holdout, and measured runtime and CPU usage. Temporal schedules and retries durable activities, Ray executes parallel trials, and PostgreSQL fences duplicate and cancelled results.
+- Verified scheduling, chart controls, trial selection, fold boundaries, holdout scoring, idempotency and cancellation in Chromium against local Temporal, Ray, PostgreSQL and Parquet. Injected an activity failure after a trial commit and observed successful retry with one row per trial. A separate Ray fault probe replaced an exited task process and completed its retry.
+- Warm three-trial synthetic benchmark from the fault-audit run measured 310 ms with one slot and 177 ms with two slots (17.73 ms and 12.48 ms aggregate trial CPU respectively). These are single local measurements. The cold-start check showed higher overhead.
+- Full audit passed 33 backend tests, nine Chromium tests, and the production build with TypeScript checks. The local test used one machine. Multi-node performance and authenticated market-data imports remain unverified.

@@ -2,16 +2,19 @@ type Context = { params: Promise<{ path: string[] }> };
 
 async function proxy(request: Request, context: Context) {
   const { path } = await context.params;
-  const allowed = new Set(["datasets", "strategies", "backtests", "fixture"]);
+  const allowed = new Set(["datasets", "strategies", "backtests", "fixture", "optimization", "paper-ticket"]);
   if (!allowed.has(path[0])) return new Response(null, { status: 404 });
   const base = process.env.MARKET_REPLAY_API_URL ?? "http://127.0.0.1:8000";
   const url = new URL("/api/v1/" + path.map(encodeURIComponent).join("/"), base);
   url.search = new URL(request.url).search;
+  const headers = new Headers({ "Content-Type": "application/json" });
+  const key = request.headers.get("Idempotency-Key");
+  if (key) headers.set("Idempotency-Key", key);
   try {
     const response = await fetch(url, {
       method: request.method,
       body: request.method === "POST" ? await request.text() : undefined,
-      headers: { "Content-Type": "application/json" },
+      headers,
       cache: "no-store",
       signal: AbortSignal.timeout(180_000),
     });
