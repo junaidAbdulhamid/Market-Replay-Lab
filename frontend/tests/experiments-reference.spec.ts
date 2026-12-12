@@ -4,6 +4,7 @@ test("Experiments keeps all twelve markers, rows, and evidence records synchroni
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.setViewportSize({ width: 1440, height: 1320 });
+  await page.addInitScript(() => sessionStorage.setItem("research.mode", "reference"));
   await page.goto("/experiments");
 
   await expect(page.locator(".crumb")).toHaveText("ResearchExperimentsComparerun_0a41 ↔ run_0a42");

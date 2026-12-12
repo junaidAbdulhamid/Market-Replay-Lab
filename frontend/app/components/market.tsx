@@ -10,8 +10,12 @@ import { api, cash, timestamp, type Dataset, type Market } from "./types";
 const localTime = (value: number) => new Date(value).toISOString().slice(0, 16);
 const utc = (value: string) => new Date(value + "Z").getTime();
 
-export function MarketExplorer({ datasets, refresh }: { datasets: Dataset[]; refresh: () => Promise<void> }) {
-  const [selected, setSelected] = useState("");
+export function MarketExplorer({ datasets, refresh, rememberDataset = false }: { rememberDataset?: boolean; datasets: Dataset[]; refresh: () => Promise<void> }) {
+  const [selected, updateSelected] = useState(() => rememberDataset ? sessionStorage.getItem("research.dataset") ?? "" : "");
+  function setSelected(id: string) {
+    updateSelected(id);
+    if (rememberDataset) sessionStorage.setItem("research.dataset", id);
+  }
   const dataset = datasets.find(item => item.id === selected) ?? datasets[0];
   const [symbol, setSymbol] = useState("");
   const instrument = dataset?.symbols.includes(symbol) ? symbol : dataset?.symbols[0];
