@@ -1,5 +1,6 @@
 import logging
 import os
+from pathlib import Path
 from contextlib import asynccontextmanager
 from threading import Event
 from urllib.error import URLError
@@ -18,6 +19,21 @@ from .paper_ticket import PaperTicket, evaluate as evaluate_ticket
 from .optimization_api import router as optimization_router
 
 logger = logging.getLogger(__name__)
+
+
+def load_backend_environment() -> None:
+    env_file = Path(__file__).resolve().parents[1] / ".env"
+    if not env_file.is_file():
+        return
+    for raw_line in env_file.read_text().splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        name, value = line.split("=", 1)
+        os.environ.setdefault(name.strip(), value.strip().strip("\"'"))
+
+
+load_backend_environment()
 
 
 @asynccontextmanager
