@@ -1,3 +1,4 @@
+import { ProviderConsole } from "../../../components/provider-console";
 import { notFound } from "next/navigation";
 import WorkspaceApp from "../../../components/workspace-app";
 import type { Workspace } from "../../../components/workspace-nav";
@@ -14,7 +15,11 @@ export default async function WorkspacePage({ params }: { params: Promise<{ work
   const { workspace, detail } = await params;
   if (workspace === "experiments" && detail?.length === 1) return <OverviewShell page="backtesting" runId={detail[0]} />;
   if (detail?.length) notFound();
-  if (["papertrading", "paper-trading", "mlresearch", "ml-research", "airesearch", "ai-research", "systemhealth", "system-health", "settings"].includes(workspace))
+  if (["settings", "system-health", "systemhealth"].includes(workspace)) {
+    const settings = workspace === "settings";
+    return <OverviewShell operationalTitle={settings ? "Settings" : "System Health"} panels={<ProviderConsole settings={settings} />} />;
+  }
+  if (["papertrading", "paper-trading", "mlresearch", "ml-research", "airesearch", "ai-research"].includes(workspace))
     return <OverviewShell placeholder />;
   if (!Object.hasOwn(workspaces, workspace)) notFound();
   return <WorkspaceApp initialWorkspace={workspaces[workspace]} />;

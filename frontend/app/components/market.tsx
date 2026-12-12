@@ -51,6 +51,8 @@ export function MarketExplorer({ datasets, refresh, rememberDataset = false }: {
   const [event, setEvent] = useState<Market | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [defaultFeed, setDefaultFeed] = useState("iex");
+  useEffect(() => setDefaultFeed(localStorage.getItem("research.feed") ?? "iex"), []);
   const [importing, setImporting] = useState(false);
   type ImportJob = { id: string; status: string; dataset_id: string | null; records: number; pages: number; error: string | null };
   const [job, setJob] = useState<ImportJob | null>(null);
@@ -339,7 +341,7 @@ export function MarketExplorer({ datasets, refresh, rememberDataset = false }: {
         <label>Start UTC<input name="start" type="datetime-local" required /></label>
         <label>End UTC<input name="end" type="datetime-local" required /></label>
         <fieldset><legend>Event types</legend>{["quotes", "trades", "bars"].map(kind => <label key={kind}><input name="kinds" type="checkbox" value={kind} defaultChecked />{kind}</label>)}</fieldset>
-        <label>Feed<select name="feed"><option value="iex">IEX</option><option value="sip">SIP</option></select></label>
+        <label>Feed<select name="feed" value={defaultFeed} onChange={event => setDefaultFeed(event.target.value)}><option value="iex">IEX</option><option value="sip">SIP</option></select></label>
         <button disabled={importing}>{importing ? "Importing…" : "Import history"}</button>
       </form>
       {job && <p role="status">{job.status} · {job.pages} pages · {job.records} records

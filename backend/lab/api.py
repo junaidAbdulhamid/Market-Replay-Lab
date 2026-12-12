@@ -136,9 +136,10 @@ def provider_status():
     def metrics():
         with data.connect() as db:
             counts = db.execute("SELECT status, count(*) AS count FROM market_ingestions GROUP BY status").fetchall()
+            recent = db.execute("SELECT id,status,pages,records,error,updated_at FROM market_ingestions ORDER BY updated_at DESC LIMIT 20").fetchall()
             manifests = db.execute("SELECT count(*) AS datasets, coalesce(sum(bytes),0) AS bytes FROM dataset_manifests").fetchone()
         return {"provider": "Alpaca", "configured": bool(os.getenv("ALPACA_KEY_ID") and os.getenv("ALPACA_SECRET_KEY")),
-                "supported_types": provider.KINDS, "entitlement": "unverified", "jobs": counts, "storage": manifests}
+                "supported_types": provider.KINDS, "entitlement": "unverified", "jobs": counts, "recent": recent, "storage": manifests}
     return call(metrics)
 
 

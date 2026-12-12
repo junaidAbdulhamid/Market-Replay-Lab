@@ -105,3 +105,5 @@ Portfolio and Risk Center use synthetic paper-account data. Their source interfa
 ### Connected paper workspace
 
 The main workspace opens in engine mode. Start at `/strategy-studio`, configure a historical backtest, then inspect its replay, exchange events, orders, analytics, portfolio and risk audit from the sidebar. The selected dataset, strategy parameters and run are carried within the browser tab. Home lists persisted runs and links to their individual reports. Reference preview in the top bar opens the illustrative design fixtures described above. All execution is simulated.
+
+For an entitled market-data stream, run `uv run --locked python -m lab.market_stream AAPL --feed iex --seconds 60 --max-events 10000` from `backend/` with the same database, storage directory and credentials as the API. This read-only capture registers a replay dataset per connection segment. A disconnect closes the segment so replay will not carry liquidity across the gap. Use Market Data Explorer and Backtesting to inspect the registered capture. Continuous paper strategy deployment and restartable paper accounts remain pending.
