@@ -4,6 +4,7 @@ test("Strategy Studio renders the reference and validates only its editable para
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => sessionStorage.setItem("research.mode", "reference"));
   await page.goto("/strategy-studio");
   await expect(page.locator(".crumb")).toHaveText("ResearchStrategy Studioma_cross_v3");
   await expect(page.locator(".ctx")).toHaveCount(0);

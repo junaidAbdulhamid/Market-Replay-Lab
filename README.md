@@ -88,3 +88,20 @@ Export server-side `ALPACA_KEY_ID` and `ALPACA_SECRET_KEY` before starting FastA
 Set `MARKET_REPLAY_DEMO=1` explicitly when using synthetic regression datasets. Default historical import budgets are seven days and ten pages per event type. Streaming ingestion is pending. Confirm private storage and feed entitlements with the provider before importing licensed data.
 
 The Explorer submits a durable import to `POST /api/v1/datasets/ingestions`. Poll its ID with `GET /api/v1/datasets/ingestions/{id}` or cancel with `POST /api/v1/datasets/ingestions/{id}/cancel`. Identical completed requests reuse their dataset. Retrying an interrupted request reuses checkpointed pages. The private PostgreSQL database retains compressed provider pages for unfinished jobs and removes them on completion. Use this storage only with appropriate provider permissions.
+Strategy Optimization at `/optimization` uses a synthetic search, chart series, and worker state. To connect real studies, register an `OptimizationDataSource` in `frontend/src/data/optimization.ts` with a search loader and progress subscription. `VITE_DATA_SOURCE` defaults to `mock`. The engine-backed optimizer is available at `/optimization-workbench`.
+
+Market Replay at `/replay` steps through a synthetic session. Replace the fixture through `ReplayDataSource` in `frontend/src/data/replay.ts` to connect recorded events. `VITE_DATA_SOURCE` defaults to `mock`. The engine-backed replay workspace is available at `/replay-workbench`.
+
+Simulated Exchange at `/exchange` shows synthetic order-book snapshots and matching evidence. Replace the fixture through `ExchangeDataSource` in `frontend/src/data/exchange.ts` to connect the simulator. `VITE_DATA_SOURCE` defaults to `mock`. The engine-backed Exchange remains at `/exchange-workbench`.
+
+Home at `/home` uses synthetic investigation progress, journeys, and recent activity. Replace the mock through `HomeDataSource` in `frontend/src/data/home.ts` to connect real activity. The page index uses the shared navigation in `frontend/src/data/shell.ts`. `VITE_DATA_SOURCE` defaults to `mock`.
+
+Order Management at `/orders` uses synthetic orders and lifecycle evidence. Replace the fixture through `OrdersDataSource` in `frontend/src/data/orders.ts` to connect recorded orders. `VITE_DATA_SOURCE` defaults to `mock`. The engine-backed order workspace is at `/orders-workbench`.
+
+### Account workspace data
+
+Portfolio and Risk Center use synthetic paper-account data. Their source interfaces live in `frontend/src/data/portfolio.ts` and `frontend/src/data/risk.ts`. The default mock source runs locally, including emergency-stop confirmation. The `api` source selection is reserved for the future service integration. Engine-backed views are available at `/portfolio-workbench` and `/risk-workbench`.
+
+### Connected paper workspace
+
+The main workspace opens in engine mode. Start at `/strategy-studio`, configure a historical backtest, then inspect its replay, exchange events, orders, analytics, portfolio and risk audit from the sidebar. The selected dataset, strategy parameters and run are carried within the browser tab. Home lists persisted runs and links to their individual reports. Reference preview in the top bar opens the illustrative design fixtures described above. All execution is simulated.

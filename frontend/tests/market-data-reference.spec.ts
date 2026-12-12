@@ -5,6 +5,7 @@ test("Market Data reference uses the shared shell and switches all five datasets
   page.on("pageerror", error => errors.push(error.message));
   page.on("console", message => { if (message.type() === "error" && !message.text().includes("ERR_CERT")) errors.push(message.text()); });
   await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => sessionStorage.setItem("research.mode", "reference"));
   await page.goto("/market-data");
   await expect(page.getByRole("link", { name: "Research" })).toHaveClass("ri on");
   await expect(page.locator(".crumb")).toHaveText("ResearchMarket DataAAPL");

@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("Analytics keeps the shared shell fixed while the report scrolls", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1480 });
+  await page.addInitScript(() => sessionStorage.setItem("research.mode", "reference"));
   await page.goto("/analytics");
   await expect(page.locator(".crumb")).toHaveText("ResearchAnalyticsrun_0a3d");
   await expect(page.locator(".ctx .ni.on")).toHaveText("AnalyticsG A");

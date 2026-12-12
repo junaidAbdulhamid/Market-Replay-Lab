@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("Backtesting matches the reference layout and switches run and detail states", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => sessionStorage.setItem("research.mode", "reference"));
   await page.goto("/backtesting");
   await expect(page.locator(".crumb")).toHaveText("ResearchBacktestingrun_0a41");
   await expect(page.locator(".ctx")).toHaveCount(0);

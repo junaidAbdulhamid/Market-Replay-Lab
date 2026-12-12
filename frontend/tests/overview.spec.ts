@@ -4,6 +4,7 @@ test("Overview matches the supplied geometry, data, and shell interactions", asy
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
   page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => sessionStorage.setItem("research.mode", "reference"));
   await page.goto("/");
   await expect(page.getByText("Workspace Overview", { exact: true }).first()).toBeVisible();
   await expect(page.locator(".top")).toHaveCSS("height", "40px");
