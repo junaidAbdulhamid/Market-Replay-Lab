@@ -1,0 +1,96 @@
+"""Durable historical imports. One active downloader per database, with resumable pages."""
+
+import gzip
+import hashlib
+import json
+from datetime import datetime
+from threading import Thread
+from urllib.error import HTTPError, URLError
+
+from psycopg.types.json import Jsonb
+
+from . import data, provider
+
+
+def status(job_id: str):
+    with data.connect() as db:
+        row = db.execute("SELECT * FROM market_ingestions WHERE id=%s", (job_id,)).fetchone()
+    if row is None:
+        raise KeyError(job_id)
+    return row
+
+
+def submit(request: dict):
+    request = {**request, "symbols": sorted(request["symbols"]), "kinds": sorted(request["kinds"])}
+    job_id = hashlib.sha256(json.dumps(request, sort_keys=True).encode()).hexdigest()
+    with data.connect() as db:
+        db.execute("""INSERT INTO market_ingestions(id,request,status) VALUES (%s,%s,'queued')
+                      ON CONFLICT (id) DO UPDATE SET status='queued', error=NULL, updated_at=now()
+                      WHERE market_ingestions.status IN ('failed','cancelled')""", (job_id, Jsonb(request)))
+    return status(job_id)
+
+
+def cancel(job_id):
+    with data.connect() as db:
+        db.execute("""UPDATE market_ingestions SET status='cancelled', updated_at=now()
+                      WHERE id=%s AND status IN ('running','queued')""", (job_id,))
+    return status(job_id)
+
+
+class Cancelled(Exception):
+    pass
+
+
+def process(db, job):
+    job_id = job["id"]
+
+    def load(request, kind):
+        key = hashlib.sha256(request.full_url.encode()).hexdigest()
+        if status(job_id)["status"] != "running":
+            raise Cancelled()
+        cached = db.execute("SELECT payload FROM market_ingestion_pages WHERE job_id=%s AND page_key=%s",
+                            (job_id, key)).fetchone()
+        if cached:
+            return provider.decode_page(gzip.decompress(bytes(cached["payload"])), kind)
+        raw = provider.fetch_bytes(request)
+        page = provider.decode_page(raw, kind)
+        count = sum(len(rows) for rows in page[kind].values())
+        with db.transaction():
+            db.execute("INSERT INTO market_ingestion_pages VALUES (%s,%s,%s)", (job_id, key, gzip.compress(raw)))
+            db.execute("""UPDATE market_ingestions SET pages=pages+1, records=records+%s,
+                          updated_at=now() WHERE id=%s""", (count, job_id))
+        return page
+
+    try:
+        params = job["request"]
+        dataset = provider.ingest(params["symbols"], datetime.fromisoformat(params["start"]),
+                                  datetime.fromisoformat(params["end"]), params["feed"], params["kinds"], load)
+        with db.transaction():
+            db.execute("""UPDATE market_ingestions SET status='completed',dataset_id=%s,updated_at=now()
+                          WHERE id=%s AND status='running'""", (dataset["id"], job_id))
+            db.execute("DELETE FROM market_ingestion_pages WHERE job_id=%s", (job_id,))
+    except Cancelled:
+        pass
+    except Exception as error:
+        message = (f"Provider HTTP {error.code}" if isinstance(error, HTTPError) else
+                   "Provider connection failed" if isinstance(error, (URLError, TimeoutError)) else
+                   str(error) if isinstance(error, ValueError) else "Historical import failed")
+        db.execute("""UPDATE market_ingestions SET status='failed',error=%s,updated_at=now()
+                      WHERE id=%s AND status='running'""", (message, job_id))
+
+
+def start(shutdown):
+    def loop():
+        while not shutdown.wait(1):
+            with data.connect() as db:
+                db.autocommit = True
+                if not db.execute("SELECT pg_try_advisory_lock(14080) AS acquired").fetchone()["acquired"]:
+                    continue
+                job = db.execute("""UPDATE market_ingestions SET status='running', updated_at=now()
+                                    WHERE id=(SELECT id FROM market_ingestions WHERE status IN ('queued','running')
+                                              ORDER BY updated_at LIMIT 1) RETURNING *""").fetchone()
+                if job:
+                    process(db, job)
+    worker = Thread(target=loop, daemon=True, name="historical-ingestion")
+    worker.start()
+    return worker

@@ -1,4 +1,5 @@
 import logging
+import os
 from contextlib import asynccontextmanager
 from threading import Event
 from urllib.error import URLError
@@ -8,7 +9,7 @@ from fastapi import FastAPI, Header, HTTPException, Query
 from pydantic import AwareDatetime, BaseModel, Field
 from typing import Literal
 
-from . import data, jobs, provider
+from . import data, ingestions, jobs, provider
 from .comparison import compare
 from .config import BacktestConfig
 from .fixture import compare_fixture, run_fixture
@@ -22,17 +23,22 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app):
     shutdown = Event()
+    importer = None
     worker = None
     try:
         data.migrate()
-        data.synthetic()
+        if os.getenv("MARKET_REPLAY_DEMO") == "1":
+            data.synthetic()
         worker = jobs.start(shutdown)
+        importer = ingestions.start(shutdown)
     except psycopg.OperationalError:
         logger.warning("PostgreSQL unavailable. Historical workspace requires the database.")
     try:
         yield
     finally:
         shutdown.set()
+        if importer:
+            importer.join(timeout=2)
         if worker:
             worker.join(timeout=6)
 
@@ -56,6 +62,7 @@ class HistoricalImport(BaseModel):
     symbols: list[str] = Field(min_length=1, max_length=10)
     start: AwareDatetime
     end: AwareDatetime
+    kinds: list[Literal["quotes", "trades", "bars"]] = Field(default_factory=lambda: list(provider.KINDS), min_length=1, max_length=3)
     feed: Literal["iex", "sip"] = "iex"
 
 
@@ -91,7 +98,8 @@ def fixture_compare(request: FixtureComparison) -> dict:
 
 @app.get("/api/v1/datasets")
 def datasets():
-    return call(data.list_datasets)
+    records = call(data.list_datasets)
+    return [item for item in records if os.getenv("MARKET_REPLAY_DEMO") == "1" or item["provenance"].get("mode") != "synthetic"]
 
 
 @app.get("/api/v1/datasets/{version}/events")
@@ -111,11 +119,31 @@ def dataset_events(version: str, symbol: str, start: int = Query(ge=0), end: int
 
 @app.post("/api/v1/datasets/import", status_code=201)
 def import_history(request: HistoricalImport):
+    validate_import(request)
+    return call(provider.ingest, request.symbols, request.start, request.end, request.feed, request.kinds)
+
+
+def validate_import(request):
     if request.start >= request.end:
         raise HTTPException(422, "End must follow start")
     if len(set(request.symbols)) != len(request.symbols) or not all(map(data.valid_symbol, request.symbols)):
         raise HTTPException(422, "Select unique uppercase equity symbols")
-    return call(provider.ingest, request.symbols, request.start, request.end, request.feed)
+
+
+@app.post("/api/v1/datasets/ingestions", status_code=202)
+def queue_import(request: HistoricalImport):
+    validate_import(request)
+    return call(ingestions.submit, request.model_dump(mode="json"))
+
+
+@app.get("/api/v1/datasets/ingestions/{job_id}")
+def ingestion_status(job_id: str):
+    return call(ingestions.status, job_id)
+
+
+@app.post("/api/v1/datasets/ingestions/{job_id}/cancel")
+def cancel_import(job_id: str):
+    return call(ingestions.cancel, job_id)
 
 
 @app.get("/api/v1/strategies")

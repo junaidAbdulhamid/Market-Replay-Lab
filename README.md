@@ -80,3 +80,11 @@ With the worker running, set `MARKET_REPLAY_TEST_OPTIMIZATION=1` and `TEMPORAL_A
 Performance Analytics at `/analytics` uses synthetic data for the report, including the chart series and unavailable metric states. The source is selected in `frontend/src/data/analytics.ts` through `AnalyticsDataSource`. It defaults to `VITE_DATA_SOURCE=mock`. To connect real reports, implement the `api` source and register it in `getAnalyticsSource()`. The engine-backed analytics workspace is at `/analytics-workbench`.
 
 Experiments & Root-Cause Analysis at `/experiments` uses a synthetic comparison and event evidence. To connect real runs, implement `ExperimentsDataSource` and register it in `getExperimentsSource()` in `frontend/src/data/experiments.ts`. It defaults to `VITE_DATA_SOURCE=mock`. The engine-backed comparison is available at `/experiments-workbench`.
+
+### Historical market data
+
+Export server-side `ALPACA_KEY_ID` and `ALPACA_SECRET_KEY` before starting FastAPI. Open Market Data Explorer → Import Alpaca historical data. Select symbols, a UTC interval, event types and an entitled feed. For example, select AAPL on December 2, 2025, 15:00–15:05 UTC with IEX quotes, trades and bars. Inspect the registered dataset and quality counters before selecting it in Backtesting. The importer stores raw-adjustment bars. Execution uses available quote liquidity and the simulator's cent price grid. Historical quotes before November 3, 2025 require round-lot metadata and currently cannot be imported.
+
+Set `MARKET_REPLAY_DEMO=1` explicitly when using synthetic regression datasets. Default historical import budgets are seven days and ten pages per event type. Streaming ingestion is pending. Confirm private storage and feed entitlements with the provider before importing licensed data.
+
+The Explorer submits a durable import to `POST /api/v1/datasets/ingestions`. Poll its ID with `GET /api/v1/datasets/ingestions/{id}` or cancel with `POST /api/v1/datasets/ingestions/{id}/cancel`. Identical completed requests reuse their dataset. Retrying an interrupted request reuses checkpointed pages. The private PostgreSQL database retains compressed provider pages for unfinished jobs and removes them on completion. Use this storage only with appropriate provider permissions.

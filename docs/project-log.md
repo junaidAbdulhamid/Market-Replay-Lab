@@ -60,3 +60,13 @@
 - Verified scheduling, chart controls, trial selection, fold boundaries, holdout scoring, idempotency and cancellation in Chromium against local Temporal, Ray, PostgreSQL and Parquet. Injected an activity failure after a trial commit and observed successful retry with one row per trial. A separate Ray fault probe replaced an exited task process and completed its retry.
 - Warm three-trial synthetic benchmark from the fault-audit run measured 310 ms with one slot and 177 ms with two slots (17.73 ms and 12.48 ms aggregate trial CPU respectively). These are single local measurements. The cold-start check showed higher overhead.
 - Full audit passed 33 backend tests, nine Chromium tests, and the production build with TypeScript checks. The local test used one machine. Multi-node performance and authenticated market-data imports remain unverified.
+
+### Real market data migration — historical foundation
+
+Inspected the existing Alpaca importer, immutable Parquet catalog, DuckDB reader, deterministic engine and frontend dataset selectors. Baseline unit discovery ran 34 tests with seven database cases skipped. Existing synthetic dependencies include API startup seeding, the latency fixture, frontend reference reports and browser regression datasets. Existing paper execution requires fresh quotes and rejects missing liquidity.
+
+Production startup now leaves the catalog empty until historical data is imported and filters previously registered synthetic datasets from discovery. Browser regression startup explicitly requests demo mode. Historical imports select event types and enforce range and pagination budgets. Transient requests retry with backoff. Imported rows carry the original exchange timestamp and available venue codes. The engine continues to use integer cents and milliseconds. Prior to the provider's November 2025 size-unit change, quote imports require additional instrument lot metadata and are blocked. Raw bars and trades remain available for that period.
+
+Authenticated historical and streaming verification require server-side credentials and confirmed feed rights. Durable resumable ingestion, calendar-aware quality reports, corporate actions, live paper sessions and ML/AI integration remain open.
+
+Added PostgreSQL-backed historical ingestion status, cancellation between page reads, compressed page checkpoints, restart recovery and reuse of completed requests. Market Data Explorer shows job progress. Temporal streaming and downstream research remain separate work.

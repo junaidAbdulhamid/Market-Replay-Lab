@@ -48,6 +48,8 @@ export function MarketExplorer({ datasets, refresh }: { datasets: Dataset[]; ref
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [importing, setImporting] = useState(false);
+  type ImportJob = { id: string; status: string; dataset_id: string | null; records: number; pages: number; error: string | null };
+  const [job, setJob] = useState<ImportJob | null>(null);
 
   const validRange = Boolean(start && end && utc(start) <= utc(end));
   const rangeKey = validRange ? `${dataset?.id}:${start}:${end}` : "";
@@ -151,12 +153,19 @@ export function MarketExplorer({ datasets, refresh }: { datasets: Dataset[]; ref
     setImporting(true);
     setError("");
     try {
-      const record = await api<Dataset>("datasets/import", {
+      let result = await api<ImportJob>("datasets/ingestions", {
         symbols: String(form.get("symbols")).toUpperCase().split(",").map(value => value.trim()).filter(Boolean),
-        start: String(form.get("start")) + "Z", end: String(form.get("end")) + "Z", feed: form.get("feed"),
+        start: String(form.get("start")) + "Z", end: String(form.get("end")) + "Z", feed: form.get("feed"), kinds: form.getAll("kinds"),
       });
+      setJob(result);
+      while (result.status === "queued" || result.status === "running") {
+        await new Promise(resolve => setTimeout(resolve, 750));
+        result = await api<ImportJob>("datasets/ingestions/" + result.id);
+        setJob(result);
+      }
+      if (!result.dataset_id) throw new Error(result.error ?? "Import cancelled");
       await refresh();
-      setSelected(record.id);
+      setSelected(result.dataset_id);
       resetInspection();
     } catch (failure) {
       setError((failure as Error).message);
@@ -323,9 +332,14 @@ export function MarketExplorer({ datasets, refresh }: { datasets: Dataset[]; ref
         <label>Symbols<input name="symbols" placeholder="AAPL, MSFT" required /></label>
         <label>Start UTC<input name="start" type="datetime-local" required /></label>
         <label>End UTC<input name="end" type="datetime-local" required /></label>
+        <fieldset><legend>Event types</legend>{["quotes", "trades", "bars"].map(kind => <label key={kind}><input name="kinds" type="checkbox" value={kind} defaultChecked />{kind}</label>)}</fieldset>
         <label>Feed<select name="feed"><option value="iex">IEX</option><option value="sip">SIP</option></select></label>
         <button disabled={importing}>{importing ? "Importing…" : "Import history"}</button>
       </form>
+      {job && <p role="status">{job.status} · {job.pages} pages · {job.records} records
+        {importing && <button type="button" onClick={() =>
+          api("datasets/ingestions/" + job.id + "/cancel", {}).catch(reason => setError(reason.message))}>Cancel import</button>}
+      </p>}
     </details>
   </>;
 }
