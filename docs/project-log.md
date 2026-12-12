@@ -67,7 +67,7 @@ Inspected the existing Alpaca importer, immutable Parquet catalog, DuckDB reader
 
 Production startup now leaves the catalog empty until historical data is imported and filters previously registered synthetic datasets from discovery. Browser regression startup explicitly requests demo mode. Historical imports select event types and enforce range and pagination budgets. Transient requests retry with backoff. Imported rows carry the original exchange timestamp and available venue codes. The engine continues to use integer cents and milliseconds. Prior to the provider's November 2025 size-unit change, quote imports require additional instrument lot metadata and are blocked. Raw bars and trades remain available for that period.
 
-Authenticated historical and streaming verification require server-side credentials and confirmed feed rights. Durable resumable ingestion, calendar-aware quality reports, corporate actions, live paper sessions and ML/AI integration remain open.
+Authenticated historical verification requires server-side credentials and confirmed feed rights. Durable resumable ingestion, calendar-aware quality reports, corporate actions and ML/AI integration remain open. Live strategy deployment and active order entry are outside product scope. Optional read-only captures can be replayed later.
 
 Added PostgreSQL-backed historical ingestion status, cancellation between page reads, compressed page checkpoints, restart recovery and reuse of completed requests. Market Data Explorer shows job progress. Temporal streaming and downstream research remain separate work.
 

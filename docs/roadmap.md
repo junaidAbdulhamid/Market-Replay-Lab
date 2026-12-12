@@ -93,9 +93,9 @@ A researcher can explore a dataset, configure a strategy, submit a multi-asset b
 - Unit, property, and integration tests cover repeatability, look-ahead prevention, liquidity and price bounds, invalid transitions, duplicate handling, accounting reconciliation, risk rejections, data ingestion, run persistence, and cancellation.
 - A documented local setup boots the delivered stack. CI runs the relevant checks, and the project log records exact commands, observed results, and unresolved blockers.
 
-## Module 2 — Distributed Research and Live Paper Trading
+## Module 2 — Distributed Quantitative Research
 
-Module 2 reuses the Module 1 engine, run configuration, result store, and evidence APIs. It adds five workstreams and completes the live data and model-backed strategy portions of Market Data Explorer and Strategy Studio.
+Module 2 reuses the Module 1 engine, run configuration, result store, and evidence APIs. The product is a research and historical simulation platform. It does not deploy strategies or execute orders against a live account. Live market data is not required. Bounded read-only capture can be used to create a recorded dataset for subsequent replay when provider access and licensing allow.
 
 ### 11. Distributed Strategy Optimization
 
@@ -104,28 +104,21 @@ Module 2 reuses the Module 1 engine, run configuration, result store, and eviden
 - Support chronological train/test splits and walk-forward validation. Show trial rankings, worker status, search progress, and parameter sensitivity. Report measured sequential and parallel runtime and resource usage.
 - Verify worker termination and recovery, duplicate activity delivery, database write failure, and cancellation in integration tests.
 
-### 12. Live Paper Trading
-
-- Ingest an entitled provider's incoming feed through the canonical market schema. Handle reconnects, duplicates, stale and out-of-order events, feed lag, and connection health. Label live and delayed data in the explorer.
-- Feed incoming events through the shared strategy, risk, OMS, exchange, and portfolio services. Keep execution entirely simulated.
-- Add strategy deployment, start, pause, stop, status, and heartbeats. Persist runtime state and checkpoints so a restart restores positions, outstanding orders, and processing progress without duplicating fills.
-- Stream portfolio, risk, order, and connection updates to the paper-trading dashboard. Test recovery from disconnects and process crashes, including stale-data enforcement.
-
-### 13. Machine Learning Trading Infrastructure
+### 12. Machine Learning Strategy Research
 
 - Build versioned historical training datasets with lagged returns, volatility, and technical indicators. Use chronological splits and fit preprocessing on the training period only.
 - Train an XGBoost baseline and use MLflow to track evaluation metrics, datasets, parameters, and versioned artifacts.
-- Add model-backed strategy inference through the existing strategy interface. Validate feature inputs, pin each run to a model version, and monitor basic feature drift.
-- Show training and validation results, feature importance, prediction distributions, and registry status in the ML Research Lab. Evaluate trading behavior through reproducible experiments.
+- Add version-pinned model signals to historical backtests. Validate feature inputs and report feature drift against the training distribution.
+- Show training and chronological validation results, feature importance, prediction distributions, and registry status in the ML Research Lab. Evaluate strategies through reproducible historical experiments, including held-out periods and execution assumptions.
 
-### 14. Agentic AI Research Assistant
+### 13. Agentic AI Research Assistant
 
 - Use LangGraph with typed tools for reading experiment configurations, metrics, comparisons, orders, timelines, risk rejections, and dataset metadata.
 - Cite actual run IDs, order IDs, and events when explaining results. Show tool activity and require user approval for proposed experiment submissions, with execution budgets, iteration limits, and bounded retries.
 - Route approved backtests through the existing application service and risk checks. Keep financial calculations and execution decisions in backend services.
 - Build golden evaluations for tool selection, numerical accuracy, evidence grounding, and recovery from timed-out or malformed tool responses. Demonstrate an investigation that runs a one-variable experiment and cites the results.
 
-### 15. System Observability and Monitoring
+### 14. System Observability and Monitoring
 
 - Instrument API and worker requests with OpenTelemetry. Propagate correlation and experiment IDs in traces and structured logs.
 - Use Prometheus and Grafana to show API latency, throughput, errors, worker utilization, queue depth, run duration, failures, ingestion lag, feed health, strategy failures, and AI tool failures. Use bounded metric labels and distinguish infrastructure timings from simulated latency.
@@ -135,10 +128,11 @@ Module 2 reuses the Module 1 engine, run configuration, result store, and eviden
 ### Module 2 acceptance criteria
 
 - A parameter sweep completes across multiple workers, shows out-of-sample results, and recovers from worker termination without duplicate committed results.
-- A strategy runs against incoming market data in paper mode, survives a tested restart or reconnect, and continues to enforce risk policies.
 - A versioned model produces signals from validated inputs in a reproducible backtest.
 - The research assistant explains a run comparison using cited evidence, with approval recorded for any submitted experiment.
 - System Health and Grafana show actual API, job, and feed behavior. The deployment and demo can be reproduced from the documented setup.
+
+The product does not include live strategy deployment, live order entry, brokerage integration, or real-money trading. Recorded read-only market data may be replayed through the simulated execution engine.
 
 ### Stretch scope
 

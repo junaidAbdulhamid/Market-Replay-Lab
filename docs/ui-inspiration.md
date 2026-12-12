@@ -54,25 +54,21 @@ Lead with account equity, cash, buying power, and P&L. Pair an equity or net ass
 
 Show policy cards with the current value, configured limit, utilization, and explicit state. Put breaches and stale-data warnings near the top. Show recent violations in a compact audit feed linked to the affected orders. Keep strategy suspension and **Emergency stop** visible, and show the stop's effect on new and outstanding orders.
 
-## Module 2 — Distributed Research and Live Paper Trading
+## Module 2 — Distributed Quantitative Research
 
 ### 11. Distributed Strategy Optimization — Optuna Dashboard
 
 Pair search setup with trial history, parameter sensitivity, and ranked results. Show the best-so-far objective over trials and let the user select a trial to inspect parameters, validation windows, and run results. Label in-sample and out-of-sample scores. Keep queue progress, worker state, and cancellation visible during an active search.
 
-### 12. Live Paper Trading — Alpaca paper dashboard
-
-Use a prominent paper-mode header with equity, buying power, strategy state, and feed status. Make the live equity chart the main panel, with positions, orders, and fills below. Use a side panel for deployment controls and start, pause, and stop actions. Show last update time and explicit reconnecting, delayed, or stale-feed states.
-
-### 13. ML Research Lab — Weights & Biases and MLflow
+### 12. ML Research Lab — Weights & Biases and MLflow
 
 Use a searchable run list with consistent colors across evaluation plots, feature importance, and prediction distributions. Show training and validation ranges beside their scores. Include a model registry view with model and dataset versions, drift status, and a strategy action that selects a specific model version.
 
-### 14. AI Research Assistant — source-grounded research interfaces
+### 13. AI Research Assistant — source-grounded research interfaces
 
 Use a conversation pane with a separate evidence inspector. Show a collapsible sequence of tool activity and link claims to application records such as runs, orders, and replay events. Present proposed experiments with the exact configuration change and an approval action. Show tool failures and missing evidence in the same workspace.
 
-### 15. System Observability — Grafana
+### 14. System Observability — Grafana
 
 Use a searchable service list, a global time range, and a dense grid of time-series panels for latency, errors, throughput, worker utilization, queue depth, and feed health. Add duration histograms and a service or job table for drill-down. Carry the selected time range into logs and traces. Label infrastructure timing and simulated execution latency separately.
 

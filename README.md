@@ -81,6 +81,10 @@ Performance Analytics at `/analytics` uses synthetic data for the report, includ
 
 Experiments & Root-Cause Analysis at `/experiments` uses a synthetic comparison and event evidence. To connect real runs, implement `ExperimentsDataSource` and register it in `getExperimentsSource()` in `frontend/src/data/experiments.ts`. It defaults to `VITE_DATA_SOURCE=mock`. The engine-backed comparison is available at `/experiments-workbench`.
 
+### ML Research
+
+All ML Research values at `/ml-research` are synthetic, including the model registry, importance scores, drift, calibration bins, offline quality and simulated performance. Presentation data and the `MlResearchDataSource` seam live in `frontend/src/data/mlResearch.ts`; the mock is the default. Set `NEXT_PUBLIC_DATA_SOURCE=api` only after an API implementation is registered. The page is analysis-only and does not place trades.
+
 ### Historical market data
 
 Export server-side `ALPACA_KEY_ID` and `ALPACA_SECRET_KEY` before starting FastAPI. Open Market Data Explorer → Import Alpaca historical data. Select symbols, a UTC interval, event types and an entitled feed. For example, select AAPL on December 2, 2025, 15:00–15:05 UTC with IEX quotes, trades and bars. Inspect the registered dataset and quality counters before selecting it in Backtesting. The importer stores raw-adjustment bars. Execution uses available quote liquidity and the simulator's cent price grid. Historical quotes before November 3, 2025 require round-lot metadata and currently cannot be imported.
@@ -106,4 +110,5 @@ Portfolio and Risk Center use synthetic paper-account data. Their source interfa
 
 The main workspace opens in engine mode. Start at `/strategy-studio`, configure a historical backtest, then inspect its replay, exchange events, orders, analytics, portfolio and risk audit from the sidebar. The selected dataset, strategy parameters and run are carried within the browser tab. Home lists persisted runs and links to their individual reports. Reference preview in the top bar opens the illustrative design fixtures described above. All execution is simulated.
 
-For an entitled market-data stream, run `uv run --locked python -m lab.market_stream AAPL --feed iex --seconds 60 --max-events 10000` from `backend/` with the same database, storage directory and credentials as the API. This read-only capture registers a replay dataset per connection segment. A disconnect closes the segment so replay will not carry liquidity across the gap. Use Market Data Explorer and Backtesting to inspect the registered capture. Continuous paper strategy deployment and restartable paper accounts remain pending.
+For an entitled market-data stream, run `uv run --locked python -m lab.market_stream AAPL --feed iex --seconds 60 --max-events 10000` from `backend/` with the same database, storage directory and credentials as the API. This optional, read-only capture registers a replay dataset per connection segment. A disconnect closes the segment so replay will not carry liquidity across the gap. Use Market Data Explorer and Backtesting to inspect the registered capture. It does not deploy a strategy or submit orders.
+AI Research at /ai-research uses synthetic session data from AiResearchDataSource in frontend/src/data/aiResearch.ts. Proposal decisions affect only the open page.
