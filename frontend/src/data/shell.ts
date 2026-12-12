@@ -188,7 +188,7 @@ export const paletteItems: PaletteItem[] = [
   }
 ];
 
-export type ResearchPage = "market-data" | "strategy-studio" | "backtesting" | "analytics" | "experiments" | "optimization";
+export type ResearchPage = "market-data" | "strategy-studio" | "backtesting" | "analytics" | "experiments" | "optimization" | "ml-research" | "ai-research";
 
 export const shellContext = {
   title: { research: "Research", execution: "Execution", overview: "Overview" },

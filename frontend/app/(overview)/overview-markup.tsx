@@ -3,6 +3,14 @@ import type { ChangeEvent, ReactNode } from "react";
 import { workspaceNavigation, executionNavigation, overviewNavigation } from "../../src/data/shell";
 import type { PaletteItem, ResearchPage, shellContext, shellStatus } from "../../src/data/shell";
 
+const shellIntelligenceNavigation = {
+  title: "Intelligence",
+  pages: [
+    { href: "/ml-research", label: "ML Research", shortcut: "G M", active: true },
+    { href: "/ai-research", label: "AI Research", shortcut: "G I", active: false },
+  ],
+};
+
 export function TopBar({ engine, modeSwitch, openPal, research = false, currentBreadcrumb }: { engine?: boolean; modeSwitch?: ReactNode; openPal: () => void; research?: boolean; currentBreadcrumb?: ReactNode }) {
   return <div className={"top-wrap"} style={{"display": "contents"}}>
     <header className={"top"}>
@@ -74,7 +82,7 @@ export function TopBar({ engine, modeSwitch, openPal, research = false, currentB
   </div>;
 }
 
-export function WorkspaceRail({ toggleNav, research = false, execution = false, account = false }: { toggleNav: () => void; research?: boolean; execution?: boolean; account?: boolean }) {
+export function WorkspaceRail({ toggleNav, research = false, execution = false, account = false, intelligence = false }: { toggleNav: () => void; research?: boolean; execution?: boolean; account?: boolean; intelligence?: boolean }) {
   return <nav className={"rail"} aria-label={"Workspaces"}>
     <a className={research || execution || account ? "ri " : "ri on"} href={"/"} title={"Overview  ·  ⌥1"} aria-label={"Overview"}>
       <svg width={"18"} height={"18"} viewBox={"0 0 24 24"} fill={"none"} stroke={"currentColor"} strokeWidth={"1.5"} strokeLinecap={"round"} strokeLinejoin={"round"} aria-hidden={"true"}>
@@ -84,7 +92,7 @@ export function WorkspaceRail({ toggleNav, research = false, execution = false, 
         <rect x={"3"} y={"13"} width={"7"} height={"8"} rx={"1"} />
       </svg>
     </a>
-    <a className={research ? "ri on" : "ri "} href={"/market-data"} title={"Research  ·  ⌥2"} aria-label={"Research"}>
+    <a className={research && !intelligence ? "ri on" : "ri "} href={"/market-data"} title={"Research  ·  ⌥2"} aria-label={"Research"}>
       <svg width={"18"} height={"18"} viewBox={"0 0 24 24"} fill={"none"} stroke={"currentColor"} strokeWidth={"1.5"} strokeLinecap={"round"} strokeLinejoin={"round"} aria-hidden={"true"}>
         <path d={"M9 3h6M10 3v6l-5.2 9.2A2 2 0 0 0 6.5 21h11a2 2 0 0 0 1.7-2.8L14 9V3"} />
         <path d={"M7.5 15h9"} />
@@ -101,7 +109,7 @@ export function WorkspaceRail({ toggleNav, research = false, execution = false, 
         <path d={"M8 7V5.5A1.5 1.5 0 0 1 9.5 4h5A1.5 1.5 0 0 1 16 5.5V7M3 13h18"} />
       </svg>
     </a>
-    <a className={"ri "} href={"/ml-research"} title={"Intelligence  ·  ⌥5"} aria-label={"Intelligence"}>
+    <a className={intelligence ? "ri on" : "ri "} href={"/ml-research"} title={"Intelligence  ·  ⌥5"} aria-label={"Intelligence"}>
       <svg width={"18"} height={"18"} viewBox={"0 0 24 24"} fill={"none"} stroke={"currentColor"} strokeWidth={"1.5"} strokeLinecap={"round"} strokeLinejoin={"round"} aria-hidden={"true"}>
         <rect x={"7"} y={"7"} width={"10"} height={"10"} rx={"1.5"} />
         <path d={"M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"} />
@@ -129,17 +137,17 @@ export function WorkspaceRail({ toggleNav, research = false, execution = false, 
   </nav>;
 }
 
-export function ContextPanel({ toggleNav, research = false, execution, account, active = "market-data", data }: { toggleNav: () => void; research?: boolean; account?: "risk" | "portfolio"; execution?: "replay" | "exchange" | "orders"; active?: ResearchPage; data: typeof shellContext }) {
+export function ContextPanel({ toggleNav, research = false, intelligence = false, execution, account, active = "market-data", data }: { toggleNav: () => void; research?: boolean; intelligence?: boolean; account?: "risk" | "portfolio"; execution?: "replay" | "exchange" | "orders"; active?: ResearchPage; data: typeof shellContext }) {
   return <aside className={"ctx"}>
     <div className={"ctxh"}>
-      <span>{account ? workspaceNavigation[3].name : research ? data.title.research : execution ? data.title.execution : data.title.overview}</span>
+      <span>{intelligence ? shellIntelligenceNavigation.title : account ? workspaceNavigation[3].name : research ? data.title.research : execution ? data.title.execution : data.title.overview}</span>
       <button className={"ib"} style={{"width": "22px", "height": "22px"}} onClick={toggleNav} title={"Collapse panel"} aria-label={"Collapse navigation panel"}>
         <svg width={"14"} height={"14"} viewBox={"0 0 24 24"} fill={"none"} stroke={"currentColor"} strokeWidth={"1.5"} strokeLinecap={"round"} strokeLinejoin={"round"} aria-hidden={"true"}>
           <path d={"m9 6 6 6-6 6"} />
         </svg>
       </button>
     </div>
-    {research ? <MarketDataLinks active={active} /> : execution || account ? (account ? workspaceNavigation[3].pages : executionNavigation).map(item => (
+    {intelligence ? shellIntelligenceNavigation.pages.map(item => <a key={item.href} href={item.href} className={item.href === "/" + active ? "ni on" : "ni "}><span>{item.label}</span><span className="kbd">{item.shortcut}</span></a>) : research ? <MarketDataLinks active={active} /> : execution || account ? (account ? workspaceNavigation[3].pages : executionNavigation).map(item => (
       <a key={item.href} href={item.href} className={item.href === `/${execution ?? account}` ? "ni on" : "ni "}>
         <span>{item.label}</span><span className="kbd">{item.shortcut}</span>
       </a>
