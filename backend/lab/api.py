@@ -59,6 +59,7 @@ class FixtureComparison(BaseModel):
 
 
 class HistoricalImport(BaseModel):
+    provider: Literal["alpaca"] = "alpaca"
     symbols: list[str] = Field(min_length=1, max_length=10)
     start: AwareDatetime
     end: AwareDatetime
@@ -128,6 +129,17 @@ def validate_import(request):
         raise HTTPException(422, "End must follow start")
     if len(set(request.symbols)) != len(request.symbols) or not all(map(data.valid_symbol, request.symbols)):
         raise HTTPException(422, "Select unique uppercase equity symbols")
+
+
+@app.get("/api/v1/datasets/provider-status")
+def provider_status():
+    def metrics():
+        with data.connect() as db:
+            counts = db.execute("SELECT status, count(*) AS count FROM market_ingestions GROUP BY status").fetchall()
+            manifests = db.execute("SELECT count(*) AS datasets, coalesce(sum(bytes),0) AS bytes FROM dataset_manifests").fetchone()
+        return {"provider": "Alpaca", "configured": bool(os.getenv("ALPACA_KEY_ID") and os.getenv("ALPACA_SECRET_KEY")),
+                "supported_types": provider.KINDS, "entitlement": "unverified", "jobs": counts, "storage": manifests}
+    return call(metrics)
 
 
 @app.post("/api/v1/datasets/ingestions", status_code=202)

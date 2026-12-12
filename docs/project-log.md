@@ -70,3 +70,7 @@ Production startup now leaves the catalog empty until historical data is importe
 Authenticated historical and streaming verification require server-side credentials and confirmed feed rights. Durable resumable ingestion, calendar-aware quality reports, corporate actions, live paper sessions and ML/AI integration remain open.
 
 Added PostgreSQL-backed historical ingestion status, cancellation between page reads, compressed page checkpoints, restart recovery and reuse of completed requests. Market Data Explorer shows job progress. Temporal streaming and downstream research remain separate work.
+
+The integrated workspace now exposes selected-run provenance and Market Data Explorer shows adjustment policy and execution fidelity. New files are registered with byte length, UTC registration time and SHA-256 in PostgreSQL. Historical quote prices project onto the simulator grid conservatively (bids down, asks up). Authenticated provider downloads and streaming account verification remain blocked by absent credentials. API status and setup instructions are in the README.
+
+Verification used a disposable PostgreSQL 16 database. Against it, backend unittest discovery passed 38 tests, including a two-page offline provider contract that times out, resumes, registers one dataset and retrieves the original timestamp from Parquet. Frontend production build passed. Playwright on the integrated workspace passed 22 tests and skipped the optional separately provisioned distributed worker test. No licensed provider data was downloaded or committed.

@@ -3,6 +3,9 @@
 import gzip
 import hashlib
 import json
+import logging
+
+import psycopg
 from datetime import datetime
 from threading import Thread
 from urllib.error import HTTPError, URLError
@@ -10,6 +13,7 @@ from urllib.error import HTTPError, URLError
 from psycopg.types.json import Jsonb
 
 from . import data, provider
+from .market_sources import sources
 
 
 def status(job_id: str):
@@ -63,7 +67,8 @@ def process(db, job):
 
     try:
         params = job["request"]
-        dataset = provider.ingest(params["symbols"], datetime.fromisoformat(params["start"]),
+        source = sources[params.get("provider", "alpaca")]
+        dataset = source.ingest(params["symbols"], datetime.fromisoformat(params["start"]),
                                   datetime.fromisoformat(params["end"]), params["feed"], params["kinds"], load)
         with db.transaction():
             db.execute("""UPDATE market_ingestions SET status='completed',dataset_id=%s,updated_at=now()
@@ -82,15 +87,19 @@ def process(db, job):
 def start(shutdown):
     def loop():
         while not shutdown.wait(1):
-            with data.connect() as db:
-                db.autocommit = True
-                if not db.execute("SELECT pg_try_advisory_lock(14080) AS acquired").fetchone()["acquired"]:
-                    continue
-                job = db.execute("""UPDATE market_ingestions SET status='running', updated_at=now()
-                                    WHERE id=(SELECT id FROM market_ingestions WHERE status IN ('queued','running')
-                                              ORDER BY updated_at LIMIT 1) RETURNING *""").fetchone()
-                if job:
-                    process(db, job)
+            try:
+                with data.connect() as db:
+                    db.autocommit = True
+                    if not db.execute("SELECT pg_try_advisory_lock(14080) AS acquired").fetchone()["acquired"]:
+                        continue
+                    job = db.execute("""UPDATE market_ingestions SET status='running', updated_at=now()
+                                        WHERE id=(SELECT id FROM market_ingestions WHERE status IN ('queued','running')
+                                                  ORDER BY updated_at LIMIT 1) RETURNING *""").fetchone()
+                    if job:
+                        process(db, job)
+            except psycopg.OperationalError:
+                logging.getLogger(__name__).warning("Ingestion database unavailable; retrying")
+                shutdown.wait(4)
     worker = Thread(target=loop, daemon=True, name="historical-ingestion")
     worker.start()
     return worker

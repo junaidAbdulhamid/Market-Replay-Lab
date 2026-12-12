@@ -33,3 +33,12 @@ Market event reads accept optional `kind` (`bar`, `quote`, or `trade`) and bound
 ### Isolated paper ticket
 
 `POST /api/v1/paper-ticket` reads either a pinned replay event index and run ID or a dataset ID and UTC window. With just the source and symbol, it returns the recorded best bid, ask, sizes, and applicable per-share execution costs. With quantity and integer-cent limit, it simulates an immediate-or-cancel buy against a copy of that quote. The response may be unfilled or partially filled. Repeating the request cannot modify the run, portfolio, or market data. Replay quotes are subject to the run's stale-data policy.
+
+## Historical ingestion
+
+| Method | Route under /api/v1 | Result |
+| --- | --- | --- |
+| POST | /datasets/ingestions | Queue or resume an import. Supply symbols, UTC start and end, feed, and a list of kinds (quotes, trades, bars). |
+| GET | /datasets/ingestions/{id} | Read status, page and row counts, error, and completed dataset ID. |
+| POST | /datasets/ingestions/{id}/cancel | Request cancellation of a queued or running import. |
+| GET | /datasets/provider-status | Read credential presence, supported historical event types, job counts and registered storage totals. Entitlements remain unverified until the provider accepts a request. |

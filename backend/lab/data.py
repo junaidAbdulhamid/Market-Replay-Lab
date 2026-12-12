@@ -70,9 +70,14 @@ def migrate() -> None:
 
 def store(events: list[MarketEvent], provenance: dict, malformed: int = 0) -> dict:
     unique = set()
+    latest_by_symbol = {}
+    out_of_order = 0
     invalid = malformed
     duplicates = 0
     for event in events:
+        if event.time_ms < latest_by_symbol.get((event.symbol, event.kind), 0):
+            out_of_order += 1
+        latest_by_symbol[event.symbol, event.kind] = max(event.time_ms, latest_by_symbol.get((event.symbol, event.kind), 0))
         if not event.valid():
             invalid += 1
         elif event in unique:
@@ -93,6 +98,10 @@ def store(events: list[MarketEvent], provenance: dict, malformed: int = 0) -> di
     }
     quality = {"events": len(ordered), "invalid": invalid, "duplicates": duplicates, "bar_gaps": gaps,
                "gap_definition": "Adjacent minute bars separated by more than one minute, including session breaks"}
+    if provenance.get("mode") == "historical":
+        quality["out_of_order"] = out_of_order
+        quality["coverage_status"] = "unverified against exchange calendar"
+        quality["locked_quotes"] = sum(e.kind == "quote" and e.bid == e.ask for e in ordered)
     version = hashlib.sha256(repr((ordered, sorted(provenance.items()), quality)).encode()).hexdigest()
     ROOT.mkdir(parents=True, exist_ok=True)
     target = ROOT / (version + ".parquet")
@@ -104,9 +113,16 @@ def store(events: list[MarketEvent], provenance: dict, malformed: int = 0) -> di
             os.replace(temporary_path, target)
         finally:
             temporary_path.unlink(missing_ok=True)
+    digest = hashlib.sha256()
+    with target.open("rb") as artifact:
+        for chunk in iter(lambda: artifact.read(1024 * 1024), b""):
+            digest.update(chunk)
     with connect() as db:
         db.execute("INSERT INTO datasets VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING",
                    (version, Jsonb(provenance), Jsonb(quality), symbols, ordered[0].time_ms, ordered[-1].time_ms))
+        db.execute("""INSERT INTO dataset_manifests(dataset_id,checksum_sha256,bytes,schema_version)
+                      VALUES (%s,%s,%s,2) ON CONFLICT DO NOTHING""",
+                   (version, digest.hexdigest(), target.stat().st_size))
     return dataset(version)
 
 
