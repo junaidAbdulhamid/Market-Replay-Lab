@@ -3,6 +3,7 @@
 import gzip
 import hashlib
 import json
+import os
 import logging
 
 import psycopg
@@ -59,21 +60,32 @@ def process(db, job):
         raw = provider.fetch_bytes(request)
         page = provider.decode_page(raw, kind)
         count = sum(len(rows) for rows in page[kind].values())
+        compressed = gzip.compress(raw)
         with db.transaction():
-            db.execute("INSERT INTO market_ingestion_pages VALUES (%s,%s,%s)", (job_id, key, gzip.compress(raw)))
+            used = db.execute("SELECT coalesce(sum(octet_length(payload)),0) AS size FROM market_ingestion_pages").fetchone()["size"]
+            if used + len(compressed) > int(os.getenv("MARKET_CHECKPOINT_MAX_BYTES", "268435456")):
+                raise ValueError("Ingestion checkpoint storage budget reached")
+            db.execute("INSERT INTO market_ingestion_pages VALUES (%s,%s,%s)", (job_id, key, compressed))
             db.execute("""UPDATE market_ingestions SET pages=pages+1, records=records+%s,
                           updated_at=now() WHERE id=%s""", (count, job_id))
         return page
 
+    def publish(events, provenance, invalid):
+        with db.transaction():
+            state = db.execute("SELECT status FROM market_ingestions WHERE id=%s FOR UPDATE", (job_id,)).fetchone()
+            if state["status"] != "running":
+                raise Cancelled()
+            dataset = data.store(events, provenance, invalid)
+            db.execute("""UPDATE market_ingestions SET status='completed',dataset_id=%s,updated_at=now()
+                          WHERE id=%s""", (dataset["id"], job_id))
+            db.execute("DELETE FROM market_ingestion_pages WHERE job_id=%s", (job_id,))
+            return dataset
+
     try:
         params = job["request"]
         source = sources[params.get("provider", "alpaca")]
-        dataset = source.ingest(params["symbols"], datetime.fromisoformat(params["start"]),
-                                  datetime.fromisoformat(params["end"]), params["feed"], params["kinds"], load)
-        with db.transaction():
-            db.execute("""UPDATE market_ingestions SET status='completed',dataset_id=%s,updated_at=now()
-                          WHERE id=%s AND status='running'""", (dataset["id"], job_id))
-            db.execute("DELETE FROM market_ingestion_pages WHERE job_id=%s", (job_id,))
+        source.ingest(params["symbols"], datetime.fromisoformat(params["start"]),
+                      datetime.fromisoformat(params["end"]), params["feed"], params["kinds"], load, publish)
     except Cancelled:
         pass
     except Exception as error:

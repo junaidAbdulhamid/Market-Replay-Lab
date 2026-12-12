@@ -73,7 +73,25 @@ def read_page(request, kind):
     return decode_page(fetch_bytes(request), kind)
 
 
-def ingest(symbols: list[str], start: datetime, end: datetime, feed: str, kinds=KINDS, load_page=read_page) -> dict:
+def normalize(symbol, kind, record):
+    time = utc_ms(record["t"])
+    if kind == "quotes":
+        event = MarketEvent(time, symbol, "quote", bid=quote_price(record["bp"], ROUND_FLOOR),
+                            ask=quote_price(record["ap"], ROUND_CEILING), bid_size=shares(record["bs"]),
+                            ask_size=shares(record["as"]), source_id=record["t"],
+                            exchange_timestamp=record["t"], bid_venue=record.get("bx"), ask_venue=record.get("ax"))
+    elif kind == "trades":
+        event = MarketEvent(time, symbol, "trade", close=cents(record["p"]),
+                            size=shares(record["s"]), exchange_timestamp=record["t"], venue=record.get("x"), source_id=f'{record["t"]}:{record["i"]}')
+    else:
+        # Bars are actionable only when the full minute has elapsed.
+        event = MarketEvent(time + 60_000, symbol, "bar", cents(record["o"]),
+                            cents(record["h"]), cents(record["l"]), cents(record["c"]),
+                            shares(record["v"]), exchange_timestamp=record["t"])
+    return event
+
+
+def ingest(symbols: list[str], start: datetime, end: datetime, feed: str, kinds=KINDS, load_page=read_page, publish=None) -> dict:
     key = os.environ.get("ALPACA_KEY_ID")
     secret = os.environ.get("ALPACA_SECRET_KEY")
     if not key or not secret:
@@ -106,20 +124,7 @@ def ingest(symbols: list[str], start: datetime, end: datetime, feed: str, kinds=
                     raise ValueError("Unexpected instrument or malformed provider records")
                 for record in records:
                     try:
-                        time = utc_ms(record["t"])
-                        if kind == "quotes":
-                            event = MarketEvent(time, symbol, "quote", bid=quote_price(record["bp"], ROUND_FLOOR),
-                                                ask=quote_price(record["ap"], ROUND_CEILING), bid_size=shares(record["bs"]),
-                                                ask_size=shares(record["as"]), source_id=record["t"],
-                                                exchange_timestamp=record["t"], bid_venue=record.get("bx"), ask_venue=record.get("ax"))
-                        elif kind == "trades":
-                            event = MarketEvent(time, symbol, "trade", close=cents(record["p"]),
-                                                size=shares(record["s"]), exchange_timestamp=record["t"], venue=record.get("x"), source_id=f'{record["t"]}:{record["i"]}')
-                        else:
-                            # Bars are actionable only when the full minute has elapsed.
-                            event = MarketEvent(time + 60_000, symbol, "bar", cents(record["o"]),
-                                                cents(record["h"]), cents(record["l"]), cents(record["c"]),
-                                                shares(record["v"]), exchange_timestamp=record["t"])
+                        event = normalize(symbol, kind, record)
                         events.append(event)
                     except (KeyError, TypeError, ValueError, InvalidOperation, OverflowError):
                         invalid += 1
@@ -131,7 +136,7 @@ def ingest(symbols: list[str], start: datetime, end: datetime, feed: str, kinds=
             seen.add(token)
         else:
             raise ValueError("Provider result exceeds the import page limit. Choose a shorter range.")
-    return store(events, {"provider": "Alpaca", "feed": feed, "mode": "historical", "interval": "1Min", "event_types": ",".join(sorted(kinds)),
+    return (publish or store)(events, {"provider": "Alpaca", "feed": feed, "mode": "historical", "interval": "1Min", "event_types": ",".join(sorted(kinds)),
                           "adjustment": "raw", "schema_version": 2, "quote_size_unit": "shares", "execution_fidelity": "top-of-book" if "quotes" in kinds else "signals only",
                           "price_policy": "cent grid: bids down, asks up, marks nearest",
                           "start": start.isoformat(), "end": end.isoformat()}, invalid)

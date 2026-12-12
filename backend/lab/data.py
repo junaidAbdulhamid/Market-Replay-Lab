@@ -37,6 +37,7 @@ class MarketEvent:
     venue: str | None = None
     bid_venue: str | None = None
     ask_venue: str | None = None
+    receive_timestamp: str | None = None
 
     def valid(self) -> bool:
         if not 0 <= self.time_ms <= 253_402_300_799_999 or not valid_symbol(self.symbol):
@@ -131,9 +132,9 @@ def _write_parquet(events: list[MarketEvent], path: Path) -> None:
         analytics.execute("""
             CREATE TABLE events (time_ms BIGINT, symbol VARCHAR, kind VARCHAR, open BIGINT, high BIGINT,
             low BIGINT, close BIGINT, size BIGINT, bid BIGINT, ask BIGINT, bid_size BIGINT, ask_size BIGINT,
-            source_id VARCHAR, exchange_timestamp VARCHAR, venue VARCHAR, bid_venue VARCHAR, ask_venue VARCHAR, sequence BIGINT)
+            source_id VARCHAR, exchange_timestamp VARCHAR, venue VARCHAR, bid_venue VARCHAR, ask_venue VARCHAR, receive_timestamp VARCHAR, sequence BIGINT)
         """)
-        analytics.executemany("INSERT INTO events VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        analytics.executemany("INSERT INTO events VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                               [(*asdict(event).values(), index) for index, event in enumerate(events)])
         analytics.execute("COPY events TO ? (FORMAT PARQUET)", [str(path)])
 
