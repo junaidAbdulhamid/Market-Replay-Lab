@@ -1,6 +1,6 @@
 import { MarketDataBreadcrumb, MarketDataLinks } from "./market-data-markup";
 import type { ChangeEvent, ReactNode } from "react";
-import type { paletteItems } from "./palette-items";
+import type { PaletteItem, ResearchPage, shellContext, shellStatus } from "../../src/data/shell";
 
 export function TopBar({ openPal, research = false, currentBreadcrumb }: { openPal: () => void; research?: boolean; currentBreadcrumb?: ReactNode }) {
   return <div className={"top-wrap"} style={{"display": "contents"}}>
@@ -127,10 +127,10 @@ export function WorkspaceRail({ toggleNav, research = false }: { toggleNav: () =
   </nav>;
 }
 
-export function ContextPanel({ toggleNav, research = false, active = "market-data" }: { toggleNav: () => void; research?: boolean; active?: "market-data" | "strategy-studio" | "backtesting" }) {
+export function ContextPanel({ toggleNav, research = false, active = "market-data", data }: { toggleNav: () => void; research?: boolean; active?: ResearchPage; data: typeof shellContext }) {
   return <aside className={"ctx"}>
     <div className={"ctxh"}>
-      <span>{research ? "Research" : "Overview"}</span>
+      <span>{research ? data.title.research : data.title.overview}</span>
       <button className={"ib"} style={{"width": "22px", "height": "22px"}} onClick={toggleNav} title={"Collapse panel"} aria-label={"Collapse navigation panel"}>
         <svg width={"14"} height={"14"} viewBox={"0 0 24 24"} fill={"none"} stroke={"currentColor"} strokeWidth={"1.5"} strokeLinecap={"round"} strokeLinejoin={"round"} aria-hidden={"true"}>
           <path d={"m9 6 6 6-6 6"} />
@@ -143,35 +143,34 @@ export function ContextPanel({ toggleNav, research = false, active = "market-dat
       <span className={"kbd"}>{"G O"}</span>
     </a>
     )}
-    <div className={"ctxs"}>{"Carried context"}</div>
+    <div className={"ctxs"}>{data.carriedLabel}</div>
     <div className={"cc"}>
       <div>
-        <i className={"ab a"}>{"A"}</i>
-        <span className={"mono"}>{"run_0a41"}</span>
-        <span className={"mut"}>{"0 ms"}</span>
+        <i className={"ab a"}>{data.carried.reference.badge}</i>
+        <span className={"mono"}>{data.carried.reference.id}</span>
+        <span className={"mut"}>{data.carried.reference.latency}</span>
       </div>
       <div>
-        <i className={"ab b"}>{"B"}</i>
-        <span className={"mono"}>{"run_0a42"}</span>
-        <span className={"mut"}>{"250 ms"}</span>
+        <i className={"ab b"}>{data.carried.comparison.badge}</i>
+        <span className={"mono"}>{data.carried.comparison.id}</span>
+        <span className={"mut"}>{data.carried.comparison.latency}</span>
       </div>
       <div>
         <span className={"mut"} style={{"width": "14px", "textAlign": "center"}}>{"◆"}</span>
-        <span className={"mono"}>{"AAPL"}</span>
-        <span className={"mut"}>{"us_eq_l1@v14"}</span>
+        <span className={"mono"}>{data.carried.instrument.symbol}</span>
+        <span className={"mut"}>{data.carried.instrument.dataset}</span>
       </div>
       <div>
         <span className={"mut"} style={{"width": "14px", "textAlign": "center"}}>{"◷"}</span>
-        <span className={"mono"}>{"14:32:07.412"}</span>
+        <span className={"mono"}>{data.carried.time}</span>
       </div>
     </div>
-    <div className={"ctxs"}>{"Pinned"}</div>
+    <div className={"ctxs"}>{data.pinnedLabel}</div>
     <div className={"cc"}>
-      <a href={"/experiments"} className={"sec"}>{"Why fewer fills at 250 ms?"}</a>
-      <a href={"/strategy-studio"} className={"sec"}>{"ma_cross_v3 · v3"}</a>
+      {data.pinned.map(item => <a key={item.href} href={item.href} className="sec">{item.label}</a>)}
     </div>
     <div style={{"flex": "1"}} />
-    <div style={{"padding": "8px 12px", "borderTop": "1px solid #282D35", "fontSize": "11px", "color": "#7A8391"}}>{"Illustrative data · not market performance"}</div>
+    <div style={{"padding": "8px 12px", "borderTop": "1px solid #282D35", "fontSize": "11px", "color": "#7A8391"}}>{data.disclaimer}</div>
   </aside>;
 }
 
@@ -749,32 +748,32 @@ export function OverviewPanels() {
   </main>;
 }
 
-export function StatusBar() {
+export function StatusBar({ data }: { data: typeof shellStatus }) {
   return <footer className={"status"}>
     <span className={"pm"}>
       <i className={"dot y"} />
-      {"PAPER"}
+      {data.mode}
     </span>
     <span>
       <i className={"dot g"} />
-      {"market data: replay · us_eq_l1"}
+      {data.marketData}
     </span>
     <span>
       <i className={"dot g"} />
-      {"api 14 ms"}
+      {data.api}
     </span>
-    <span>{"workers 6/8"}</span>
-    <span className={"mono"}>{"sim 2026-07-06 14:32:07.412"}</span>
+    <span>{data.workers}</span>
+    <span className={"mono"}>{data.simulationTime}</span>
     <span>
-      {"dataset "}
-      <b className={"mono"} style={{"fontWeight": "500"}}>{"us_eq_l1@v14"}</b>
+      {data.datasetLabel}
+      <b className={"mono"} style={{"fontWeight": "500"}}>{data.dataset}</b>
     </span>
     <span style={{"flex": "1", "border": "0"}} />
-    <span style={{"borderLeft": "1px solid #1e232a"}}>{"v0.9.3-dev"}</span>
+    <span style={{"borderLeft": "1px solid #1e232a"}}>{data.version}</span>
   </footer>;
 }
 
-export function Palette({ closePal, q, onQ, items }: { closePal: () => void; q: string; onQ: (event: ChangeEvent<HTMLInputElement>) => void; items: typeof paletteItems }) {
+export function Palette({ closePal, q, onQ, items }: { closePal: () => void; q: string; onQ: (event: ChangeEvent<HTMLInputElement>) => void; items: PaletteItem[] }) {
  return <>
 <div className={"scrim"} onClick={closePal} />
 <div className={"pal"}>

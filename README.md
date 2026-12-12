@@ -74,3 +74,9 @@ The worker starts Ray locally by default. Set `RAY_ADDRESS` to attach to a Ray c
 Complete a backtest, open **Optimization**, choose a base run, then enter candidate values and start the study. Grid search evaluates every combination. Bayesian TPE uses completed earlier batches to propose candidates. Every validation fold receives only preceding bars for indicator warmup and starts with fresh capital. The final chronological window scores the winning trial only.
 
 With the worker running, set `MARKET_REPLAY_TEST_OPTIMIZATION=1` and `TEMPORAL_ADDRESS` when running Playwright to include the distributed path. Use a disposable database and dataset directory for testing.
+
+## Data
+
+Performance Analytics at `/analytics` uses synthetic data for the report, including the chart series and unavailable metric states. The source is selected in `frontend/src/data/analytics.ts` through `AnalyticsDataSource`. It defaults to `VITE_DATA_SOURCE=mock`. To connect real reports, implement the `api` source and register it in `getAnalyticsSource()`. The engine-backed analytics workspace is at `/analytics-workbench`.
+
+Experiments & Root-Cause Analysis at `/experiments` uses a synthetic comparison and event evidence. To connect real runs, implement `ExperimentsDataSource` and register it in `getExperimentsSource()` in `frontend/src/data/experiments.ts`. It defaults to `VITE_DATA_SOURCE=mock`. The engine-backed comparison is available at `/experiments-workbench`.

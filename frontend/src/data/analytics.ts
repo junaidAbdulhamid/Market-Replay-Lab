@@ -12,9 +12,9 @@ interface BreadcrumbData {
 
 interface HeaderData {
   performanceAnalytics: string;
-  value20250102202607: string;
-  run0a3dMaCrossV2: string;
-  benchmarkSPY: string;
+  coverage: string;
+  runLabel: string;
+  benchmarkLabel: string;
   compareInExperiments: string;
   exportTearSheet: string;
 }
@@ -22,7 +22,7 @@ interface HeaderData {
 interface EquitySeriesData {
   equityBenchmarkAndDrawdown: string;
   alignedTimelineUSD: string;
-  run0a3dMaCrossV2: string;
+  runLabel: string;
   spyBenchmark: string;
   value1015M: string;
   value1046M: string;
@@ -378,16 +378,16 @@ const fixture: AnalyticsData = {
   },
   header: {
     performanceAnalytics: "Performance Analytics",
-    value20250102202607: "2025-01-02 → 2026-07-14 · us_eq_l1@v13 · 390 sessions",
-    run0a3dMaCrossV2: "run_0a3d · ma_cross_v2",
-    benchmarkSPY: "Benchmark · SPY",
+    coverage: "2025-01-02 → 2026-07-14 · us_eq_l1@v13 · 390 sessions",
+    runLabel: "run_0a3d · ma_cross_v2",
+    benchmarkLabel: "Benchmark · SPY",
     compareInExperiments: "Compare in Experiments",
     exportTearSheet: "Export tear sheet",
   },
   equitySeries: {
     equityBenchmarkAndDrawdown: "Equity, benchmark and drawdown",
     alignedTimelineUSD: "aligned timeline · USD",
-    run0a3dMaCrossV2: " run_0a3d ma_cross_v2",
+    runLabel: " run_0a3d ma_cross_v2",
     spyBenchmark: "- - SPY (benchmark)",
     value1015M: "1.015M",
     value1046M: "1.046M",

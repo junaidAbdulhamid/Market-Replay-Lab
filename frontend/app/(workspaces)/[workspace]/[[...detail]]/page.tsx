@@ -5,7 +5,7 @@ import { OverviewShell } from "../../../(overview)/overview";
 
 const workspaces: Record<string, Workspace> = {
   workbench: "Market Data", marketdata: "Market Data", strategystudio: "Strategy Studio", "strategy-studio": "Strategy Studio",
-  "backtesting-workbench": "Backtesting", analytics: "Analytics", experiments: "Experiments",
+  "backtesting-workbench": "Backtesting", "analytics-workbench": "Analytics", "experiments-workbench": "Experiments",
   optimization: "Optimization", replay: "Replay", exchange: "Exchange",
   orders: "Orders", portfolio: "Portfolio", risk: "Risk Center",
 };

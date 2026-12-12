@@ -18,16 +18,16 @@ export function AnalyticsPanels({ data }: { data: AnalyticsData }) {
   return <main className={"main"} style={{"overflowY": "auto"}}>
     <div className={"bar"}>
       <span className={"ttl"}>{data.header.performanceAnalytics}</span>
-      <span className={"mut"} style={{"fontSize": "12px"}}>{data.header.value20250102202607}</span>
+      <span className={"mut"} style={{"fontSize": "12px"}}>{data.header.coverage}</span>
       <span className={"sp"} />
       <span className={"sel mono"} style={{"height": "24px"}}>
-        {data.header.run0a3dMaCrossV2}
+        {data.header.runLabel}
         <svg width={"12"} height={"12"} viewBox={"0 0 24 24"} fill={"none"} stroke={"currentColor"} strokeWidth={"1.5"} strokeLinecap={"round"} strokeLinejoin={"round"} aria-hidden={"true"}>
           <path d={"m6 9 6 6 6-6"} />
         </svg>
       </span>
       <span className={"sel"} style={{"height": "24px"}}>
-        {data.header.benchmarkSPY}
+        {data.header.benchmarkLabel}
         <svg width={"12"} height={"12"} viewBox={"0 0 24 24"} fill={"none"} stroke={"currentColor"} strokeWidth={"1.5"} strokeLinecap={"round"} strokeLinejoin={"round"} aria-hidden={"true"}>
           <path d={"m6 9 6 6 6-6"} />
         </svg>
@@ -51,7 +51,7 @@ export function AnalyticsPanels({ data }: { data: AnalyticsData }) {
           <span className={"sp"} />
           <span className={"xs sec"}>
             <i className={"dot b"} />
-            {data.equitySeries.run0a3dMaCrossV2}
+            {data.equitySeries.runLabel}
           </span>
           <span className={"xs mut"}>{data.equitySeries.spyBenchmark}</span>
         </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { researchNavigation, type ResearchPage } from "../../src/data/shell";
 
 export function MarketDataBreadcrumb() {
   return <div className={"crumb"}>
@@ -16,33 +17,13 @@ export function MarketDataBreadcrumb() {
   </div>;
 }
 
-export function MarketDataLinks({ active = "market-data" }: { active?: "market-data" | "strategy-studio" | "backtesting" }) {
-  return <>
-  <a className={active === "market-data" ? "ni on" : "ni "} href={"/market-data"}>
-    <span>{"Market Data"}</span>
-    <span className={"kbd"}>{"G D"}</span>
-  </a>
-  <a className={active === "strategy-studio" ? "ni on" : "ni "} href={"/strategy-studio"}>
-    <span>{"Strategy Studio"}</span>
-    <span className={"kbd"}>{"G S"}</span>
-  </a>
-  <a className={active === "backtesting" ? "ni on" : "ni "} href={"/backtesting"}>
-    <span>{"Backtesting"}</span>
-    <span className={"kbd"}>{"G B"}</span>
-  </a>
-  <a className={"ni "} href={"/analytics"}>
-    <span>{"Analytics"}</span>
-    <span className={"kbd"}>{"G A"}</span>
-  </a>
-  <a className={"ni "} href={"/experiments"}>
-    <span>{"Experiments"}</span>
-    <span className={"kbd"}>{"G E"}</span>
-  </a>
-  <a className={"ni "} href={"/optimization"}>
-    <span>{"Optimization"}</span>
-    <span className={"kbd"}>{"G P"}</span>
-  </a>
-  </>;
+export function MarketDataLinks({ active = "market-data", items = researchNavigation }: { active?: ResearchPage; items?: typeof researchNavigation }) {
+  return <>{items.map(item => (
+    <a key={item.href} className={item.href === `/${active}` ? "ni on" : "ni "} href={item.href}>
+      <span>{item.label}</span>
+      <span className="kbd">{item.shortcut}</span>
+    </a>
+  ))}</>;
 }
 
 export function MarketDataPanels() {

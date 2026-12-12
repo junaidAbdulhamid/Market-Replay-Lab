@@ -1,4 +1,11 @@
-export const paletteItems = [
+export interface PaletteItem {
+  g: string;
+  l: string;
+  m: string;
+  href: string;
+}
+
+export const paletteItems: PaletteItem[] = [
   {
     "g": "Page",
     "l": "Workspace Overview",
@@ -180,3 +187,42 @@ export const paletteItems = [
     "href": "/airesearch"
   }
 ];
+
+export type ResearchPage = "market-data" | "strategy-studio" | "backtesting" | "analytics" | "experiments";
+
+export const researchNavigation = [
+  { href: "/market-data", label: "Market Data", shortcut: "G D" },
+  { href: "/strategy-studio", label: "Strategy Studio", shortcut: "G S" },
+  { href: "/backtesting", label: "Backtesting", shortcut: "G B" },
+  { href: "/analytics", label: "Analytics", shortcut: "G A" },
+  { href: "/experiments", label: "Experiments", shortcut: "G E" },
+  { href: "/optimization", label: "Optimization", shortcut: "G P" },
+];
+
+export const shellContext = {
+  title: { research: "Research", overview: "Overview" },
+  carriedLabel: "Carried context",
+  carried: {
+    reference: { badge: "A", id: "run_0a41", latency: "0 ms" },
+    comparison: { badge: "B", id: "run_0a42", latency: "250 ms" },
+    instrument: { symbol: "AAPL", dataset: "us_eq_l1@v14" },
+    time: "14:32:07.412",
+  },
+  pinnedLabel: "Pinned",
+  pinned: [
+    { href: "/experiments", label: "Why fewer fills at 250 ms?" },
+    { href: "/strategy-studio", label: "ma_cross_v3 · v3" },
+  ],
+  disclaimer: "Illustrative data · not market performance",
+};
+
+export const shellStatus = {
+  mode: "PAPER",
+  marketData: "market data: replay · us_eq_l1",
+  api: "api 14 ms",
+  workers: "workers 6/8",
+  simulationTime: "sim 2026-07-06 14:32:07.412",
+  datasetLabel: "dataset ",
+  dataset: "us_eq_l1@v14",
+  version: "v0.9.3-dev",
+};
