@@ -3,6 +3,7 @@
 import hashlib
 import json
 import logging
+import os
 from threading import Event, Thread
 
 from psycopg.types.json import Jsonb
@@ -25,12 +26,23 @@ def submit(config: BacktestConfig, key: str | None = None) -> dict:
         raise ValueError("Selected instrument is unavailable in this dataset")
     if config.start_ms < metadata["start_ms"] or config.end_ms > metadata["end_ms"]:
         raise ValueError("Run interval is outside dataset coverage")
+    if metadata["provenance"].get("mode") == "synthetic" and os.getenv("MARKET_REPLAY_DEMO") != "1":
+        raise ValueError("Select a recorded market dataset")
+    if metadata["quality"]["events"] > 100_000:
+        import duckdb
+        with duckdb.connect() as connection:
+            count = connection.execute(
+                "SELECT count(*) FROM read_parquet(?) WHERE symbol = ANY(?) AND time_ms BETWEEN ? AND ?",
+                [str(data.ROOT / (config.dataset_id + ".parquet")), config.symbols, config.start_ms, config.end_ms],
+            ).fetchone()[0]
+        if count > 100_000:
+            raise ValueError(f"Selected window has {count:,} events. Shorten it to at most 100,000.")
     payload = config.model_dump(mode="json")
     digest = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
     run_id = hashlib.sha256(key.encode()).hexdigest() if key else digest
     with data.connect() as db:
         db.execute("SELECT pg_advisory_xact_lock(14077)")
-        existing = db.execute("SELECT * FROM runs WHERE id = %s", (run_id,)).fetchone()
+        existing = db.execute("SELECT r.* FROM runs r JOIN datasets d ON d.id = r.config->>'dataset_id' WHERE r.id=%s AND (%s OR d.provenance->>'mode' IS DISTINCT FROM 'synthetic')", (run_id, os.getenv("MARKET_REPLAY_DEMO") == "1")).fetchone()
         if existing and existing["config"] != payload:
             raise ValueError("Idempotency key already belongs to a different configuration")
         retry = existing and not key and existing["status"] in ("cancelled", "failed")
@@ -52,7 +64,7 @@ def submit(config: BacktestConfig, key: str | None = None) -> dict:
 
 def read(run_id: str) -> dict:
     with data.connect() as db:
-        row = db.execute("SELECT * FROM runs WHERE id = %s", (run_id,)).fetchone()
+        row = db.execute("SELECT r.* FROM runs r JOIN datasets d ON d.id = r.config->>'dataset_id' WHERE r.id=%s AND (%s OR d.provenance->>'mode' IS DISTINCT FROM 'synthetic')", (run_id, os.getenv("MARKET_REPLAY_DEMO") == "1")).fetchone()
     if row is None:
         raise KeyError(run_id)
     return row
@@ -61,8 +73,11 @@ def read(run_id: str) -> dict:
 def list_runs() -> list[dict]:
     with data.connect() as db:
         return db.execute("""
-            SELECT id, config, status, progress, error, created_at FROM runs ORDER BY created_at DESC LIMIT 50
-        """).fetchall()
+            SELECT r.id, r.config, r.status, r.progress, r.error, r.created_at FROM runs r
+            JOIN datasets d ON d.id = r.config->>'dataset_id'
+            WHERE %s OR d.provenance->>'mode' IS DISTINCT FROM 'synthetic'
+            ORDER BY r.created_at DESC LIMIT 50
+        """, (os.getenv("MARKET_REPLAY_DEMO") == "1",)).fetchall()
 
 
 def cancel(run_id: str) -> dict:

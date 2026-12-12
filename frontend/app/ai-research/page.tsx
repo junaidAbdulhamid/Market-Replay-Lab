@@ -1,9 +1,6 @@
 import { OverviewShell } from "../(overview)/overview";
-import { getAiResearchSource } from "../../src/data/aiResearch";
-import { Breadcrumb, Panels } from "./panels";
+import { ResearchEvidence } from "../components/research-evidence";
 
-export default async function AiResearchPage() {
-  const source = getAiResearchSource();
-  const data = await source.getSession("latency");
-  return <OverviewShell page="ai-research" breadcrumb={<Breadcrumb data={data}/>} panels={<Panels data={data}/>}/>;
+export default function Page() {
+  return <OverviewShell page="ai-research" operationalTitle="AI Research" panels={<ResearchEvidence mode="ai-research" />} />;
 }

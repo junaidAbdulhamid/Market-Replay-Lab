@@ -1,5 +1,5 @@
-import { getPortfolioSource } from "../../src/data/portfolio";
-import { PortfolioReport } from "./report";
-export default async function Page() {
-  return <PortfolioReport data={await getPortfolioSource().getPortfolio("paper-main")} />;
+import { OverviewShell } from "../(overview)/overview";
+
+export default function Page() {
+  return <OverviewShell page="portfolio" />;
 }

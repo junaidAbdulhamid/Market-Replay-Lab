@@ -1,7 +1,5 @@
-import { comparisonRunIds, getExperimentsSource } from "../../src/data/experiments";
-import { ExperimentsReport } from "./report";
+import { OverviewShell } from "../(overview)/overview";
 
-export default function ExperimentsPage() {
-  const comparison = getExperimentsSource().getComparison(...comparisonRunIds);
-  return <ExperimentsReport comparison={comparison} />;
+export default function Page() {
+  return <OverviewShell page="experiments" />;
 }

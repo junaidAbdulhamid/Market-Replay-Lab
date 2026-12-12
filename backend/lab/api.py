@@ -1,3 +1,4 @@
+import secrets
 import logging
 import os
 from pathlib import Path
@@ -60,6 +61,19 @@ async def lifespan(app):
 
 
 app = FastAPI(title="Market Replay Lab", lifespan=lifespan)
+@app.middleware("http")
+async def workspace_access(request, call_next):
+    from fastapi.responses import JSONResponse
+    token = os.getenv("MARKET_API_TOKEN")
+    if token and not secrets.compare_digest(request.headers.get("authorization", "").encode(), ("Bearer " + token).encode()):
+        return JSONResponse({"detail": "Workspace authentication required"}, status_code=401)
+    if not token and (os.getenv("MARKET_WORKSPACE_CREDENTIAL") or request.client is None or request.client.host not in ("127.0.0.1", "::1", "testclient")):
+        return JSONResponse({"detail": "Configure the private API token"}, status_code=403)
+    if request.url.path.startswith("/api/v1/fixture") and os.getenv("MARKET_REPLAY_DEMO") != "1":
+        return JSONResponse({"detail": "Unavailable"}, status_code=404)
+    return await call_next(request)
+
+
 app.include_router(optimization_router)
 
 

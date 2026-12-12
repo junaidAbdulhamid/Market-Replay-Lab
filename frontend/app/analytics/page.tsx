@@ -1,7 +1,5 @@
-import { analyticsRunId, getAnalyticsSource } from "../../src/data/analytics";
-import { AnalyticsReport } from "./report";
+import { OverviewShell } from "../(overview)/overview";
 
-export default function AnalyticsPage() {
-  const report = getAnalyticsSource().getAnalytics(analyticsRunId);
-  return <AnalyticsReport report={report} />;
+export default function Page() {
+  return <OverviewShell page="analytics" />;
 }

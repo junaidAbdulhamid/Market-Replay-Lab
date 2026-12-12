@@ -1,7 +1,5 @@
-import { getOptimizationSource, optimizationSearchId } from "../../src/data/optimization";
-import { OptimizationReport } from "./report";
+import { OverviewShell } from "../(overview)/overview";
 
-export default function OptimizationPage() {
-  const search = getOptimizationSource().getSearch(optimizationSearchId);
-  return <OptimizationReport searchId={optimizationSearchId} search={search} />;
+export default function Page() {
+  return <OverviewShell page="optimization" />;
 }

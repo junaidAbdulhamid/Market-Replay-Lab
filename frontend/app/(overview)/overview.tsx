@@ -12,13 +12,7 @@ import { exchangeStatus, paletteItems, replayStatus, shellContext, shellStatus, 
 
 export function OverviewShell({ operationalTitle, runId, placeholder = false, page = "overview", breadcrumb, panels, renderPanels }: { operationalTitle?: string; runId?: string; placeholder?: boolean; page?: "overview" | "home" | "replay" | "exchange" | "orders" | "portfolio" | "risk" | ResearchPage; breadcrumb?: ReactNode; panels?: ReactNode; renderPanels?: (openPalette: () => void) => ReactNode }) {
   const intelligence = page === "ml-research" || page === "ai-research";
-  const [reference, setReference] = useState<boolean | null>(null);
-  useEffect(() => {
-    const preview = intelligence || (!runId && sessionStorage.getItem("research.mode") === "reference");
-    setReference(preview);
-    if (!preview) setNavOpen(true);
-  }, [runId, intelligence]);
-  const engine = !!operationalTitle || (!placeholder && reference === false);
+  const engine = true;
   const workspace = (Object.keys(researchRoutes) as Workspace[]).find(key => researchRoutes[key] === "/" + page);
   const strategy = page === "strategy-studio";
   const backtesting = page === "backtesting";
@@ -26,10 +20,10 @@ export function OverviewShell({ operationalTitle, runId, placeholder = false, pa
   const account = page === "portfolio" || page === "risk";
   const home = page === "home";
   const research = page !== "overview" && !home && !execution && !account;
-  const [navOpen, setNavOpen] = useState(!intelligence && page !== "risk" && !home && !execution && !strategy && !backtesting && page !== "experiments");
+  const [navOpen, setNavOpen] = useState(true);
   const [palOpen, setPalOpen] = useState(false);
   const [q, setQuery] = useState("");
-  const items = useMemo(() => paletteItems.filter(item => (!engine || item.g === "Page") &&
+  const items = useMemo(() => paletteItems.filter(item => (item.g === "Page" && item.href !== "/paper-trading") &&
     `${item.l} ${item.g}`.toLowerCase().includes(q.toLowerCase())).slice(0, 9), [q, engine]);
 
   const openPalette = () => setPalOpen(true);
@@ -64,16 +58,14 @@ export function OverviewShell({ operationalTitle, runId, placeholder = false, pa
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/styles.css" />
     <div className="app">
-      <TopBar modeSwitch={placeholder || operationalTitle || intelligence ? undefined : <button className="btn" onClick={() => {
-        sessionStorage.setItem("research.mode", reference ? "engine" : "reference");
-        setReference(!reference);
-      }}>{reference ? "Open paper workspace" : "Reference preview"}</button>} engine={engine} research={research} currentBreadcrumb={engine ? <div className="crumb"><b>{operationalTitle ?? workspace ?? (home ? "Home" : "Workspace Overview")}</b></div> : breadcrumb ?? (backtesting ? <BacktestingBreadcrumb /> : strategy ? <StrategyStudioBreadcrumb /> : undefined)} openPal={openPalette} />
+      <TopBar  engine={engine} research={research} currentBreadcrumb={engine ? <div className="crumb"><b>{operationalTitle ?? workspace ?? (home ? "Home" : "Workspace Overview")}</b></div> : breadcrumb ?? (backtesting ? <BacktestingBreadcrumb /> : strategy ? <StrategyStudioBreadcrumb /> : undefined)} openPal={openPalette} />
       <div className="body">
         <WorkspaceRail account={account} research={research} execution={execution} intelligence={intelligence} toggleNav={toggleNav} />
         {engine && navOpen && <aside className="ctx"><div className="ctxh">Paper workspace</div>{Object.entries(researchRoutes).map(([label, href]) =>
           <a className={label === workspace ? "ni on" : "ni"} href={href} key={href}>{label}</a>)}</aside>}
         {!engine && navOpen && <ContextPanel account={account ? page : undefined} intelligence={intelligence} research={research} execution={execution ? page : undefined} active={research ? page : undefined} data={shellContext} toggleNav={toggleNav} />}
-        {operationalTitle ? panels : engine ? (workspace ? <WorkspaceApp embedded initialWorkspace={workspace} runId={runId} /> : <ResearchActivity home={home} />) : reference === null || placeholder ? <main className="main" /> : renderPanels?.(openPalette) ?? panels ?? (backtesting ? <BacktestingPanels /> : strategy ? <StrategyStudioPanels /> : research ? <MarketDataPanels /> : <OverviewPanels />)}
+        {operationalTitle ? panels : engine ? (workspace ? <WorkspaceApp embedded initialWorkspace={workspace} runId={runId} /> : <ResearchActivity home={home} />) : panels}
+
       </div>
       {engine ? <footer className="status">Historical simulation · Paper only</footer> : <StatusBar data={page === "replay" ? replayStatus : page === "exchange" ? exchangeStatus : shellStatus} />}
       {palOpen && <Palette closePal={closePal} q={q} onQ={event => setQuery(event.target.value)} items={items} />}

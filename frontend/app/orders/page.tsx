@@ -1,6 +1,5 @@
-import { getOrdersSource, ordersCopy, ordersRunId } from "../../src/data/orders";
-import { OrdersReport } from "./report";
+import { OverviewShell } from "../(overview)/overview";
 
-export default function OrdersPage() {
-  return <OrdersReport orders={getOrdersSource().getOrders(ordersRunId)} copy={ordersCopy} />;
+export default function Page() {
+  return <OverviewShell page="orders" />;
 }

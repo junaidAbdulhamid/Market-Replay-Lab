@@ -24,7 +24,7 @@ export function TopBar({ engine, modeSwitch, openPal, research = false, currentB
       </div>
       <span className={"brand"}>
         {"Market Replay Lab "}
-        <span>{"/ lab-01"}</span>
+        {!engine && <span>{"/ lab-01"}</span>}
       </span>
       <i className={"vsep"} />
       {currentBreadcrumb ?? (research ? <MarketDataBreadcrumb /> : (
@@ -77,7 +77,7 @@ export function TopBar({ engine, modeSwitch, openPal, research = false, currentB
           <circle cx={"8"} cy={"17"} r={"2"} />
         </svg>
       </a>
-      <span className={"av"}>{"JA"}</span>
+      {!engine && <span className={"av"}>{"JA"}</span>}
     </header>
   </div>;
 }

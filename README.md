@@ -112,3 +112,9 @@ The main workspace opens in engine mode. Start at `/strategy-studio`, configure 
 
 For an entitled market-data stream, run `uv run --locked python -m lab.market_stream AAPL --feed iex --seconds 60 --max-events 10000` from `backend/` with the same database, storage directory and credentials as the API. This optional, read-only capture registers a replay dataset per connection segment. A disconnect closes the segment so replay will not carry liquidity across the gap. Use Market Data Explorer and Backtesting to inspect the registered capture. It does not deploy a strategy or submit orders.
 AI Research at /ai-research uses synthetic session data from AiResearchDataSource in frontend/src/data/aiResearch.ts. Proposal decisions affect only the open page.
+
+### Private workspace deployment
+
+Public access requires HTTPS and MARKET_WORKSPACE_CREDENTIAL (a username:password pair) on the Next.js server. Set the same random MARKET_API_TOKEN on Next.js and FastAPI and keep the backend bound to loopback or a private network. Each deployment authorizes one shared workspace. Use a separate database and dataset storage directory per independently authorized workspace. Local development without credentials requires loopback binding. Keep MARKET_REPLAY_DEMO disabled outside disposable test environments.
+
+For a local production preview, bind Next.js to 127.0.0.1 and set MARKET_LOCAL_PREVIEW=1. Without that explicit development exception the production frontend requires workspace credentials.

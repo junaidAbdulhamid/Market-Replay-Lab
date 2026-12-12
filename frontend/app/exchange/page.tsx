@@ -1,6 +1,5 @@
-import { exchangeSelection, getExchangeSource } from "../../src/data/exchange";
-import { ExchangeReport } from "./report";
+import { OverviewShell } from "../(overview)/overview";
 
-export default function ExchangePage() {
-  return <ExchangeReport exchange={getExchangeSource().getExchange(exchangeSelection.runId, exchangeSelection.instrument)} />;
+export default function Page() {
+  return <OverviewShell page="exchange" />;
 }

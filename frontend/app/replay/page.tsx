@@ -1,6 +1,5 @@
-import { getReplaySource, replaySelection } from "../../src/data/replay";
-import { ReplayReport } from "./report";
+import { OverviewShell } from "../(overview)/overview";
 
-export default function ReplayPage() {
-  return <ReplayReport replay={getReplaySource().getReplay(replaySelection.runId, replaySelection.instrument)} />;
+export default function Page() {
+  return <OverviewShell page="replay" />;
 }

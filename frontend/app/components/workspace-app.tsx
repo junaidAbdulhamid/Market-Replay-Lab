@@ -227,19 +227,24 @@ export default function WorkspaceApp({ initialWorkspace = "Market Data", embedde
     if (initialWorkspace === "Replay" && query.has("time") && Number.isFinite(Number(query.get("time"))))
       setStartReplay({time: Number(query.get("time")), kind: query.get("kind") ?? undefined, order: query.get("order") ?? undefined});
     if (runId) sessionStorage.setItem("research.run", runId);
-    updateSelected(runId ?? sessionStorage.getItem("research.run") ?? "");
+    updateSelected(runId ?? query.get("run") ?? sessionStorage.getItem("research.run") ?? "");
     setStrategy(sessionStorage.getItem("research.strategy") ?? "moving_average");
     try { setDrafts(JSON.parse(sessionStorage.getItem("research.parameters") ?? "{}")); } catch { setDrafts({}); }
   }, [embedded, runId, initialWorkspace]);
   function setSelected(id: string) {
     updateSelected(id);
-    if (embedded) sessionStorage.setItem("research.run", id);
+    if (embedded) {
+      sessionStorage.setItem("research.run", id);
+      const url = new URL(location.href);
+      url.searchParams.set("run", id);
+      history.replaceState(null, "", url);
+    }
   }
   function navigate(next: Workspace) {
     if (!embedded || next === view) { setView(next); return; }
     sessionStorage.setItem("research.strategy", strategy);
     sessionStorage.setItem("research.parameters", JSON.stringify(drafts));
-    window.location.assign(researchRoutes[next]);
+    window.location.assign(researchRoutes[next] + (selected ? "?run=" + encodeURIComponent(selected) : ""));
   }
   const [detail, setDetail] = useState<Run | null>(null);
   const [startReplay, setStartReplay] = useState<{ time: number; kind?: string; order?: string }>();

@@ -1,6 +1,5 @@
-import { getHomeSource } from "../../src/data/home";
-import { HomeReport } from "./report";
+import { OverviewShell } from "../(overview)/overview";
 
-export default function HomePage() {
-  return <HomeReport home={getHomeSource().getHome()} />;
+export default function Page() {
+  return <OverviewShell page="home" />;
 }

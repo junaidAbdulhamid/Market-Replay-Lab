@@ -1,5 +1,5 @@
 import { OverviewShell } from "../(overview)/overview";
 
-export default function MarketDataPage() {
+export default function Page() {
   return <OverviewShell page="market-data" />;
 }
