@@ -102,6 +102,19 @@ def store(events: list[MarketEvent], provenance: dict, malformed: int = 0) -> di
     if provenance.get("mode") == "historical":
         quality["out_of_order"] = out_of_order
         quality["coverage_status"] = "unverified against exchange calendar"
+        if provenance.get("provider") == "Alpaca" and "bars" in provenance.get("event_types", "").split(","):
+            import exchange_calendars as calendars
+            import pandas as pd
+
+            start, end = (pd.Timestamp(provenance[key]) for key in ("start", "end"))
+            calendar = calendars.get_calendar("XNYS", start=start.date() - timedelta(days=7),
+                                              end=end.date() + timedelta(days=7), side="left")
+            expected = {int(minute.timestamp() * 1000) + 60_000 for minute in
+                        calendar.minutes_in_range(start.ceil("min"), end.floor("min"))}
+            quality["bar_gaps"] = {symbol: len(expected.difference(times)) for symbol, times in bar_times.items()}
+            quality["coverage_status"] = "XNYS regular sessions"
+            quality["expected_regular_minutes"] = len(expected)
+            quality["gap_definition"] = "Regular-session minutes without a reported bar; a minute without eligible trades may have no bar."
         quality["locked_quotes"] = sum(e.kind == "quote" and e.bid == e.ask for e in ordered)
     version = hashlib.sha256(repr((ordered, sorted(provenance.items()), quality)).encode()).hexdigest()
     ROOT.mkdir(parents=True, exist_ok=True)
