@@ -306,6 +306,8 @@ export function MarketExplorer({ datasets, refresh, rememberDataset = false }: {
             <dt>Feed</dt><dd>{dataset.provenance.feed ?? dataset.provenance.mode}</dd>
             <dt>Version</dt><dd title={dataset.id}>{dataset.id.slice(0, 16)}</dd>
             <dt>Coverage</dt><dd>{timestamp(dataset.start_ms)} to {timestamp(dataset.end_ms)}</dd>
+            <dt>Execution fidelity</dt><dd>{dataset.provenance.execution_fidelity ?? "Not recorded"}</dd>
+            <dt>Adjustment</dt><dd>{dataset.provenance.adjustment ?? "Not recorded"}</dd>
             <dt>Valid events</dt><dd>{dataset.quality.events}</dd>
             <dt>Duplicates</dt><dd>{dataset.quality.duplicates}</dd>
             <dt>Invalid</dt><dd>{dataset.quality.invalid}</dd>

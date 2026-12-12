@@ -338,6 +338,9 @@ export default function WorkspaceApp({ initialWorkspace = "Market Data", embedde
       select={item => { setView(item); setStartReplay(undefined); }} />}
     <main ref={surface} className="workspace" data-workspace={view}>
       <div className="workspace-crumb"><span>Workspace</span><span aria-hidden="true">/</span><strong>{view}</strong></div>
+      {current && <p className="dataset-provenance">Dataset {current.config.dataset_id.slice(0, 12)} · {
+        datasets.find(item => item.id === current.config.dataset_id)?.provenance.mode ?? "Source unavailable"
+      } · Simulated execution</p>}
       {error && <p role="alert" className="notice">{error}</p>}
       {loading && <p role="status">Loading workspace…</p>}
       {view === "Market Data" && <MarketExplorer rememberDataset={embedded} datasets={datasets} refresh={refresh} />}

@@ -6,15 +6,27 @@ import random
 import time
 from urllib.error import HTTPError, URLError
 from datetime import datetime, timedelta, timezone
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_CEILING, ROUND_FLOOR
 from urllib.parse import urlencode
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from .data import MarketEvent, cents, store, utc_ms
 
 
+class DataHostOnly(HTTPRedirectHandler):
+    """Credentials are scoped to the configured market-data origin."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+urlopen = build_opener(DataHostOnly()).open
 KINDS = ("quotes", "trades", "bars")
 SHARE_SIZE_START = datetime(2025, 11, 3, tzinfo=timezone.utc)
+
+
+def quote_price(value, rounding):
+    return int((Decimal(str(value)) * 100).to_integral_exact(rounding=rounding))
 
 
 def shares(value):
@@ -96,8 +108,8 @@ def ingest(symbols: list[str], start: datetime, end: datetime, feed: str, kinds=
                     try:
                         time = utc_ms(record["t"])
                         if kind == "quotes":
-                            event = MarketEvent(time, symbol, "quote", bid=cents(record["bp"]),
-                                                ask=cents(record["ap"]), bid_size=shares(record["bs"]),
+                            event = MarketEvent(time, symbol, "quote", bid=quote_price(record["bp"], ROUND_FLOOR),
+                                                ask=quote_price(record["ap"], ROUND_CEILING), bid_size=shares(record["bs"]),
                                                 ask_size=shares(record["as"]), source_id=record["t"],
                                                 exchange_timestamp=record["t"], bid_venue=record.get("bx"), ask_venue=record.get("ax"))
                         elif kind == "trades":
@@ -120,5 +132,6 @@ def ingest(symbols: list[str], start: datetime, end: datetime, feed: str, kinds=
         else:
             raise ValueError("Provider result exceeds the import page limit. Choose a shorter range.")
     return store(events, {"provider": "Alpaca", "feed": feed, "mode": "historical", "interval": "1Min", "event_types": ",".join(sorted(kinds)),
-                          "adjustment": "raw", "schema_version": 2, "quote_size_unit": "shares",
+                          "adjustment": "raw", "schema_version": 2, "quote_size_unit": "shares", "execution_fidelity": "top-of-book" if "quotes" in kinds else "signals only",
+                          "price_policy": "cent grid: bids down, asks up, marks nearest",
                           "start": start.isoformat(), "end": end.isoformat()}, invalid)
