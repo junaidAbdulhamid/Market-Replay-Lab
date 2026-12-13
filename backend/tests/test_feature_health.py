@@ -6,14 +6,20 @@ import psycopg
 
 from fastapi.testclient import TestClient
 
+from uuid import uuid4
+
 from lab import data
+from lab.accounts import User
 from lab.api import app
+from lab.auth_api import current_user
 from lab.config import StrategyParameters
 from lab.strategies import Strategy, StrategyContext
 
 
 class FeatureContracts(unittest.TestCase):
     def setUp(self):
+        app.dependency_overrides[current_user] = lambda: User(uuid4(), "contract@example.test")
+        self.addCleanup(app.dependency_overrides.clear)
         self.client = TestClient(app)
 
     def test_events_reject_invalid_range_and_kind_before_reading_storage(self):
@@ -55,9 +61,12 @@ class FeatureContracts(unittest.TestCase):
 @unittest.skipUnless(os.environ.get("MARKET_REPLAY_TEST_DB"), "Requires isolated PostgreSQL")
 class MarketReadIntegration(unittest.TestCase):
     def test_filtered_pagination_reads_real_parquet(self):
+        from tests.support import delete_user, make_user, signed_in_client, synthetic_dataset_for
         data.migrate()
-        dataset = data.synthetic()
-        client = TestClient(app)
+        user = make_user()
+        self.addCleanup(delete_user, user)
+        dataset = synthetic_dataset_for(user)
+        client = signed_in_client(user)
         path = f"/api/v1/datasets/{dataset['id']}/events"
         params = {"start": dataset["start_ms"], "end": dataset["end_ms"], "symbol": "DEMO", "kind": "bar", "limit": 2}
         first = client.get(path, params=params)

@@ -7,14 +7,15 @@ from threading import Event
 from urllib.error import URLError
 
 import psycopg
-from fastapi import FastAPI, Header, HTTPException, Query
+from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from pydantic import AwareDatetime, BaseModel, Field
 from typing import Literal
 
-from . import data, ingestions, jobs, provider
+from . import accounts, data, ingestions, jobs, provider
+from .accounts import User
+from .auth_api import current_user, router as auth_router
 from .comparison import compare
 from .config import BacktestConfig
-from .fixture import compare_fixture, run_fixture
 from .strategies import catalog
 from .paper_ticket import PaperTicket, evaluate as evaluate_ticket
 from .optimization_api import router as optimization_router
@@ -44,8 +45,6 @@ async def lifespan(app):
     worker = None
     try:
         data.migrate()
-        if os.getenv("MARKET_REPLAY_DEMO") == "1":
-            data.synthetic()
         worker = jobs.start(shutdown)
         importer = ingestions.start(shutdown)
     except psycopg.OperationalError:
@@ -64,28 +63,19 @@ app = FastAPI(title="Market Replay Lab", lifespan=lifespan)
 @app.middleware("http")
 async def workspace_access(request, call_next):
     from fastapi.responses import JSONResponse
+    # The API is reachable only through the Next.js server. Outside loopback, require its service token.
+    if request.url.path == "/health":
+        return await call_next(request)
     token = os.getenv("MARKET_API_TOKEN")
     if token and not secrets.compare_digest(request.headers.get("authorization", "").encode(), ("Bearer " + token).encode()):
-        return JSONResponse({"detail": "Workspace authentication required"}, status_code=401)
-    if not token and (os.getenv("MARKET_WORKSPACE_CREDENTIAL") or request.client is None or request.client.host not in ("127.0.0.1", "::1", "testclient")):
-        return JSONResponse({"detail": "Configure the private API token"}, status_code=403)
-    if request.url.path.startswith("/api/v1/fixture") and os.getenv("MARKET_REPLAY_DEMO") != "1":
-        return JSONResponse({"detail": "Unavailable"}, status_code=404)
+        return JSONResponse({"detail": "Service authentication required"}, status_code=401)
+    if not token and (request.client is None or request.client.host not in ("127.0.0.1", "::1", "testclient")):
+        return JSONResponse({"detail": "Set MARKET_API_TOKEN before exposing the API beyond localhost"}, status_code=403)
     return await call_next(request)
 
 
+app.include_router(auth_router)
 app.include_router(optimization_router)
-
-
-class FixtureRequest(BaseModel):
-    quantity: int = Field(default=100, gt=0, strict=True)
-    latency_ms: int = Field(default=0, ge=0, strict=True)
-
-
-class FixtureComparison(BaseModel):
-    quantity: int = Field(default=100, gt=0, strict=True)
-    a_ms: int = Field(default=0, ge=0, strict=True)
-    b_ms: int = Field(default=250, ge=0, strict=True)
 
 
 class HistoricalImport(BaseModel):
@@ -117,41 +107,32 @@ def health() -> dict:
     return {"status": "ok"}
 
 
-@app.post("/api/v1/fixture")
-def fixture(request: FixtureRequest) -> dict:
-    return run_fixture(request.quantity, request.latency_ms)
-
-
-@app.post("/api/v1/fixture/compare")
-def fixture_compare(request: FixtureComparison) -> dict:
-    return compare_fixture(request.quantity, request.a_ms, request.b_ms)
-
-
 @app.get("/api/v1/datasets")
-def datasets():
-    records = call(data.list_datasets)
-    return [item for item in records if os.getenv("MARKET_REPLAY_DEMO") == "1" or item["provenance"].get("mode") != "synthetic"]
+def datasets(user: User = Depends(current_user)):
+    return call(data.list_datasets, user)
 
 
 @app.get("/api/v1/datasets/{version}/events")
 def dataset_events(version: str, symbol: str, start: int = Query(ge=0), end: int = Query(ge=0),
                    limit: int = Query(3000, ge=1, le=10_000),
                    kind: Literal["bar", "quote", "trade"] | None = None,
-                   offset: int = Query(0, ge=0, le=300_000)):
+                   offset: int = Query(0, ge=0, le=300_000), user: User = Depends(current_user)):
     if end < start:
         raise HTTPException(422, "End must be at or after start")
     if not data.valid_symbol(symbol):
         raise HTTPException(422, "Select a valid uppercase equity symbol")
-    metadata = call(data.dataset, version)
+    metadata = call(data.dataset, version, user)
     if symbol not in metadata["symbols"]:
         raise HTTPException(404, "Instrument unavailable in this dataset")
     return call(data.query, version, [symbol], start, end, limit, kind, offset)
 
 
 @app.post("/api/v1/datasets/import", status_code=201)
-def import_history(request: HistoricalImport):
+def import_history(request: HistoricalImport, user: User = Depends(current_user)):
     validate_import(request)
-    return call(provider.ingest, request.symbols, request.start, request.end, request.feed, request.kinds)
+    dataset = call(provider.ingest, request.symbols, request.start, request.end, request.feed, request.kinds)
+    call(accounts.grant_dataset, dataset["id"], user)
+    return dataset
 
 
 def validate_import(request):
@@ -162,64 +143,69 @@ def validate_import(request):
 
 
 @app.get("/api/v1/datasets/provider-status")
-def provider_status():
+def provider_status(user: User = Depends(current_user)):
     def metrics():
         with data.connect() as db:
-            counts = db.execute("SELECT status, count(*) AS count FROM market_ingestions GROUP BY status").fetchall()
-            recent = db.execute("SELECT id,status,pages,records,error,updated_at FROM market_ingestions ORDER BY updated_at DESC LIMIT 20").fetchall()
-            manifests = db.execute("SELECT count(*) AS datasets, coalesce(sum(bytes),0) AS bytes FROM dataset_manifests").fetchone()
+            counts = db.execute("""SELECT status, count(*) AS count FROM market_ingestions
+                                   WHERE owner_id=%s GROUP BY status""", (user.id,)).fetchall()
+            recent = db.execute("""SELECT id,status,pages,records,error,updated_at FROM market_ingestions
+                                   WHERE owner_id=%s ORDER BY updated_at DESC LIMIT 20""", (user.id,)).fetchall()
+            manifests = db.execute("""SELECT count(*) AS datasets, coalesce(sum(m.bytes),0) AS bytes
+                                      FROM dataset_manifests m JOIN dataset_access a ON a.dataset_id = m.dataset_id
+                                      WHERE a.user_id=%s""", (user.id,)).fetchone()
         return {"provider": "Alpaca", "configured": bool(os.getenv("ALPACA_KEY_ID") and os.getenv("ALPACA_SECRET_KEY")),
                 "supported_types": provider.KINDS, "entitlement": "unverified", "jobs": counts, "recent": recent, "storage": manifests}
     return call(metrics)
 
 
 @app.post("/api/v1/datasets/ingestions", status_code=202)
-def queue_import(request: HistoricalImport):
+def queue_import(request: HistoricalImport, user: User = Depends(current_user)):
     validate_import(request)
-    return call(ingestions.submit, request.model_dump(mode="json"))
+    return call(ingestions.submit, request.model_dump(mode="json"), user)
 
 
 @app.get("/api/v1/datasets/ingestions/{job_id}")
-def ingestion_status(job_id: str):
-    return call(ingestions.status, job_id)
+def ingestion_status(job_id: str, user: User = Depends(current_user)):
+    return call(ingestions.status, job_id, user)
 
 
 @app.post("/api/v1/datasets/ingestions/{job_id}/cancel")
-def cancel_import(job_id: str):
-    return call(ingestions.cancel, job_id)
+def cancel_import(job_id: str, user: User = Depends(current_user)):
+    return call(ingestions.cancel, job_id, user)
 
 
 @app.get("/api/v1/strategies")
-def strategies():
+def strategies(user: User = Depends(current_user)):
     return catalog()
 
 
 @app.get("/api/v1/backtests")
-def list_backtests():
-    return call(jobs.list_runs)
+def list_backtests(user: User = Depends(current_user)):
+    return call(jobs.list_runs, user)
 
 
 @app.post("/api/v1/backtests", status_code=202)
-def submit_backtest(config: BacktestConfig, idempotency_key: str | None = Header(default=None, max_length=200)):
-    return call(jobs.submit, config, idempotency_key)
+def submit_backtest(config: BacktestConfig, idempotency_key: str | None = Header(default=None, max_length=200),
+                    user: User = Depends(current_user)):
+    return call(jobs.submit, config, user, idempotency_key)
 
 
 @app.get("/api/v1/backtests/compare")
-def compare_runs(a: str, b: str):
-    return call(compare, call(jobs.read, a), call(jobs.read, b))
+def compare_runs(a: str, b: str, user: User = Depends(current_user)):
+    return call(compare, call(jobs.read, a, user), call(jobs.read, b, user))
 
 
 @app.get("/api/v1/backtests/{run_id}")
-def read_backtest(run_id: str):
-    return call(jobs.read, run_id)
+def read_backtest(run_id: str, user: User = Depends(current_user)):
+    return call(jobs.read, run_id, user)
 
 
 @app.post("/api/v1/backtests/{run_id}/cancel")
-def cancel_backtest(run_id: str):
-    return call(jobs.cancel, run_id)
+def cancel_backtest(run_id: str, user: User = Depends(current_user)):
+    return call(jobs.cancel, run_id, user)
 
 
 
 @app.post("/api/v1/paper-ticket")
-def paper_ticket(request: PaperTicket):
-    return call(evaluate_ticket, request)
+def paper_ticket(request: PaperTicket, user: User = Depends(current_user)):
+    return call(evaluate_ticket, request, user)

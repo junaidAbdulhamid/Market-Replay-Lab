@@ -152,17 +152,27 @@ def _write_parquet(events: list[MarketEvent], path: Path) -> None:
         analytics.execute("COPY events TO ? (FORMAT PARQUET)", [str(path)])
 
 
-def dataset(version: str) -> dict:
+def dataset(version: str, user=None) -> dict:
+    """Read catalog metadata. With a user, the dataset must have been granted to them."""
     with connect() as db:
-        result = db.execute("SELECT * FROM datasets WHERE id = %s", (version,)).fetchone()
+        if user is None:
+            result = db.execute("SELECT * FROM datasets WHERE id = %s", (version,)).fetchone()
+        else:
+            result = db.execute("""
+                SELECT d.* FROM datasets d JOIN dataset_access a ON a.dataset_id = d.id
+                WHERE d.id = %s AND a.user_id = %s
+            """, (version, user.id)).fetchone()
     if result is None:
         raise KeyError(version)
     return result
 
 
-def list_datasets() -> list[dict]:
+def list_datasets(user) -> list[dict]:
     with connect() as db:
-        return db.execute("SELECT * FROM datasets ORDER BY start_ms, id").fetchall()
+        return db.execute("""
+            SELECT d.* FROM datasets d JOIN dataset_access a ON a.dataset_id = d.id
+            WHERE a.user_id = %s ORDER BY d.start_ms, d.id
+        """, (user.id,)).fetchall()
 
 
 def query(version: str, symbols: list[str], start: int, end: int, limit: int = 100_000,

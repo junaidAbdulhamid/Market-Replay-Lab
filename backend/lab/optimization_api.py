@@ -6,10 +6,12 @@ from datetime import timedelta
 
 import psycopg
 
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 from starlette.concurrency import run_in_threadpool
 
 from . import optimization
+from .accounts import User
+from .auth_api import current_user
 
 router = APIRouter(prefix="/api/v1/optimization", tags=["optimization"])
 
@@ -38,13 +40,13 @@ async def client():
 
 
 @router.get("")
-def list_studies():
-    return lookup(optimization.list_studies)
+def list_studies(user: User = Depends(current_user)):
+    return lookup(optimization.list_studies, user)
 
 
 @router.get("/{identifier}")
-def read(identifier: str):
-    return lookup(optimization.read, identifier)
+def read(identifier: str, user: User = Depends(current_user)):
+    return lookup(optimization.read, identifier, user)
 
 
 async def schedule(temporal, identifier: str) -> None:
@@ -62,9 +64,10 @@ async def schedule(temporal, identifier: str) -> None:
 
 
 @router.post("", status_code=202)
-async def submit(config: optimization.StudyConfig, idempotency_key: str | None = Header(default=None, max_length=200)):
+async def submit(config: optimization.StudyConfig, idempotency_key: str | None = Header(default=None, max_length=200),
+                 user: User = Depends(current_user)):
     temporal = await client()
-    study = await run_in_threadpool(lookup, optimization.create, config, idempotency_key)
+    study = await run_in_threadpool(lookup, optimization.create, config, user, idempotency_key)
     if study["status"] in ("queued", "running"):
         try:
             await schedule(temporal, study["id"])
@@ -74,9 +77,9 @@ async def submit(config: optimization.StudyConfig, idempotency_key: str | None =
 
 
 @router.post("/{identifier}/cancel")
-async def cancel(identifier: str):
-    await run_in_threadpool(lookup, optimization.read, identifier)
+async def cancel(identifier: str, user: User = Depends(current_user)):
+    await run_in_threadpool(lookup, optimization.read, identifier, user)
     await run_in_threadpool(lookup, optimization.transition, identifier, "cancelled")
     # The database transition immediately fences writes. The activity observes it
     # on its next polling tick, even if Temporal is temporarily unreachable.
-    return await run_in_threadpool(lookup, optimization.read, identifier)
+    return await run_in_threadpool(lookup, optimization.read, identifier, user)

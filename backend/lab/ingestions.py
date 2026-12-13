@@ -17,29 +17,33 @@ from . import data, provider
 from .market_sources import sources
 
 
-def status(job_id: str):
+def status(job_id: str, user=None):
     with data.connect() as db:
-        row = db.execute("SELECT * FROM market_ingestions WHERE id=%s", (job_id,)).fetchone()
+        if user is None:
+            row = db.execute("SELECT * FROM market_ingestions WHERE id=%s", (job_id,)).fetchone()
+        else:
+            row = db.execute("SELECT * FROM market_ingestions WHERE id=%s AND owner_id=%s", (job_id, user.id)).fetchone()
     if row is None:
         raise KeyError(job_id)
     return row
 
 
-def submit(request: dict):
+def submit(request: dict, user):
     request = {**request, "symbols": sorted(request["symbols"]), "kinds": sorted(request["kinds"])}
-    job_id = hashlib.sha256(json.dumps(request, sort_keys=True).encode()).hexdigest()
+    # Jobs are scoped to their owner; identical requests from different users download independently.
+    job_id = hashlib.sha256(f"{user.id}:{json.dumps(request, sort_keys=True)}".encode()).hexdigest()
     with data.connect() as db:
-        db.execute("""INSERT INTO market_ingestions(id,request,status) VALUES (%s,%s,'queued')
+        db.execute("""INSERT INTO market_ingestions(id,request,status,owner_id) VALUES (%s,%s,'queued',%s)
                       ON CONFLICT (id) DO UPDATE SET status='queued', error=NULL, updated_at=now()
-                      WHERE market_ingestions.status IN ('failed','cancelled')""", (job_id, Jsonb(request)))
-    return status(job_id)
+                      WHERE market_ingestions.status IN ('failed','cancelled')""", (job_id, Jsonb(request), user.id))
+    return status(job_id, user)
 
 
-def cancel(job_id):
+def cancel(job_id, user):
     with data.connect() as db:
         db.execute("""UPDATE market_ingestions SET status='cancelled', updated_at=now()
-                      WHERE id=%s AND status IN ('running','queued')""", (job_id,))
-    return status(job_id)
+                      WHERE id=%s AND owner_id=%s AND status IN ('running','queued')""", (job_id, user.id))
+    return status(job_id, user)
 
 
 class Cancelled(Exception):
@@ -76,6 +80,9 @@ def process(db, job):
             if state["status"] != "running":
                 raise Cancelled()
             dataset = data.store(events, provenance, invalid)
+            if job.get("owner_id"):
+                db.execute("""INSERT INTO dataset_access (dataset_id,user_id) VALUES (%s,%s)
+                              ON CONFLICT DO NOTHING""", (dataset["id"], job["owner_id"]))
             db.execute("""UPDATE market_ingestions SET status='completed',dataset_id=%s,updated_at=now()
                           WHERE id=%s""", (dataset["id"], job_id))
             db.execute("DELETE FROM market_ingestion_pages WHERE job_id=%s", (job_id,))

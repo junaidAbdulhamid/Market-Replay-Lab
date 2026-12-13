@@ -10,9 +10,12 @@ from lab.api import app
 @unittest.skipUnless(os.environ.get("MARKET_REPLAY_TEST_DB"), "Requires isolated PostgreSQL")
 class PaperTicketTests(unittest.TestCase):
     def test_dataset_ticket_uses_recorded_liquidity_and_is_repeatable(self):
+        from tests.support import delete_user, make_user, signed_in_client, synthetic_dataset_for
         data.migrate()
-        dataset = data.synthetic()
-        client = TestClient(app)
+        user = make_user()
+        self.addCleanup(delete_user, user)
+        dataset = synthetic_dataset_for(user)
+        client = signed_in_client(user)
         source = {"dataset_id": dataset["id"], "symbol": "DEMO", "start_ms": dataset["start_ms"],
                   "end_ms": dataset["start_ms"]}
         snapshot = client.post("/api/v1/paper-ticket", json=source)

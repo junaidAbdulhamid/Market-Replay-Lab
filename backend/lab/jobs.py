@@ -3,7 +3,6 @@
 import hashlib
 import json
 import logging
-import os
 from threading import Event, Thread
 
 from psycopg.types.json import Jsonb
@@ -20,14 +19,12 @@ class Cancelled(Exception):
     pass
 
 
-def submit(config: BacktestConfig, key: str | None = None) -> dict:
-    metadata = data.dataset(config.dataset_id)
+def submit(config: BacktestConfig, user, key: str | None = None) -> dict:
+    metadata = data.dataset(config.dataset_id, user)
     if set(config.symbols) - set(metadata["symbols"]):
         raise ValueError("Selected instrument is unavailable in this dataset")
     if config.start_ms < metadata["start_ms"] or config.end_ms > metadata["end_ms"]:
         raise ValueError("Run interval is outside dataset coverage")
-    if metadata["provenance"].get("mode") == "synthetic" and os.getenv("MARKET_REPLAY_DEMO") != "1":
-        raise ValueError("Select a recorded market dataset")
     if metadata["quality"]["events"] > 100_000:
         import duckdb
         with duckdb.connect() as connection:
@@ -38,17 +35,19 @@ def submit(config: BacktestConfig, key: str | None = None) -> dict:
         if count > 100_000:
             raise ValueError(f"Selected window has {count:,} events. Shorten it to at most 100,000.")
     payload = config.model_dump(mode="json")
-    digest = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
-    run_id = hashlib.sha256(key.encode()).hexdigest() if key else digest
+    identity = "key:" + key if key else json.dumps(payload, sort_keys=True)
+    # Run identifiers are scoped to their owner so identical configurations never collide across users.
+    run_id = hashlib.sha256(f"{user.id}:{identity}".encode()).hexdigest()
     with data.connect() as db:
         db.execute("SELECT pg_advisory_xact_lock(14077)")
-        existing = db.execute("SELECT r.* FROM runs r JOIN datasets d ON d.id = r.config->>'dataset_id' WHERE r.id=%s AND (%s OR d.provenance->>'mode' IS DISTINCT FROM 'synthetic')", (run_id, os.getenv("MARKET_REPLAY_DEMO") == "1")).fetchone()
+        existing = db.execute("SELECT * FROM runs WHERE id=%s AND owner_id=%s", (run_id, user.id)).fetchone()
         if existing and existing["config"] != payload:
             raise ValueError("Idempotency key already belongs to a different configuration")
         retry = existing and not key and existing["status"] in ("cancelled", "failed")
         if existing and not retry:
-            return {k: v for k, v in existing.items() if k != "result"}
-        count = db.execute("SELECT count(*) AS total FROM runs WHERE status IN ('queued','running')").fetchone()
+            return {k: v for k, v in existing.items() if k not in ("result", "owner_id")}
+        count = db.execute("SELECT count(*) AS total FROM runs WHERE status IN ('queued','running') AND owner_id=%s",
+                           (user.id,)).fetchone()
         if count["total"] >= MAX_QUEUED:
             raise ValueError("Backtest queue is full")
         if retry:
@@ -57,33 +56,33 @@ def submit(config: BacktestConfig, key: str | None = None) -> dict:
                 RETURNING id, config, status, progress, error, created_at
             """, (run_id,)).fetchone()
         return db.execute("""
-            INSERT INTO runs (id,config,status) VALUES (%s,%s,'queued')
+            INSERT INTO runs (id,config,status,owner_id) VALUES (%s,%s,'queued',%s)
             RETURNING id, config, status, progress, error, created_at
-        """, (run_id, Jsonb(payload))).fetchone()
+        """, (run_id, Jsonb(payload), user.id)).fetchone()
 
 
-def read(run_id: str) -> dict:
+def read(run_id: str, user) -> dict:
     with data.connect() as db:
-        row = db.execute("SELECT r.* FROM runs r JOIN datasets d ON d.id = r.config->>'dataset_id' WHERE r.id=%s AND (%s OR d.provenance->>'mode' IS DISTINCT FROM 'synthetic')", (run_id, os.getenv("MARKET_REPLAY_DEMO") == "1")).fetchone()
+        row = db.execute("""SELECT id, config, status, progress, result, error, created_at FROM runs
+                            WHERE id=%s AND owner_id=%s""", (run_id, user.id)).fetchone()
     if row is None:
         raise KeyError(run_id)
     return row
 
 
-def list_runs() -> list[dict]:
+def list_runs(user) -> list[dict]:
     with data.connect() as db:
         return db.execute("""
-            SELECT r.id, r.config, r.status, r.progress, r.error, r.created_at FROM runs r
-            JOIN datasets d ON d.id = r.config->>'dataset_id'
-            WHERE %s OR d.provenance->>'mode' IS DISTINCT FROM 'synthetic'
-            ORDER BY r.created_at DESC LIMIT 50
-        """, (os.getenv("MARKET_REPLAY_DEMO") == "1",)).fetchall()
+            SELECT id, config, status, progress, error, created_at FROM runs
+            WHERE owner_id=%s ORDER BY created_at DESC LIMIT 200
+        """, (user.id,)).fetchall()
 
 
-def cancel(run_id: str) -> dict:
+def cancel(run_id: str, user) -> dict:
     with data.connect() as db:
-        db.execute("UPDATE runs SET status='cancelled' WHERE id=%s AND status IN ('queued','running')", (run_id,))
-    return read(run_id)
+        db.execute("UPDATE runs SET status='cancelled' WHERE id=%s AND owner_id=%s AND status IN ('queued','running')",
+                   (run_id, user.id))
+    return read(run_id, user)
 
 
 def _process(row: dict, shutdown: Event) -> None:

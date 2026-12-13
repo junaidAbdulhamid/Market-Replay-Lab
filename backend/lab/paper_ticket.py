@@ -31,10 +31,10 @@ class PaperTicket(BaseModel):
         return self
 
 
-def evaluate(ticket: PaperTicket) -> dict:
+def evaluate(ticket: PaperTicket, user) -> dict:
     fee = slippage = 0
     if ticket.run_id is not None:
-        row = jobs.read(ticket.run_id)
+        row = jobs.read(ticket.run_id, user)
         if row["status"] != "completed" or ticket.event_index >= len(row["result"]["events"]):
             raise ValueError("Select a frame in a completed replay")
         events = row["result"]["events"][:ticket.event_index + 1]
@@ -53,6 +53,7 @@ def evaluate(ticket: PaperTicket) -> dict:
         fee = row["config"].get("fee_cents", 0)
         slippage = row["config"].get("slippage_cents", 0)
     else:
+        data.dataset(ticket.dataset_id, user)
         quotes = data.query(ticket.dataset_id, [ticket.symbol], ticket.start_ms, ticket.end_ms, 1,
                             kind="quote", latest=True)
         if not quotes:

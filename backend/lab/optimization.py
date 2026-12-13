@@ -98,31 +98,38 @@ def evaluate(base: dict, params: dict, events: list[dict], ranges: list[list[int
             "cpu_ms": round((process_time() - cpu_started) * 1000, 2)}
 
 
-def create(config: StudyConfig, key: str | None) -> dict:
-    dataset = data.dataset(config.base.dataset_id)
+def create(config: StudyConfig, user, key: str | None = None) -> dict:
+    dataset = data.dataset(config.base.dataset_id, user)
     if (set(config.base.symbols) - set(dataset["symbols"]) or config.base.start_ms < dataset["start_ms"]
             or config.base.end_ms > dataset["end_ms"]):
         raise ValueError("Study instruments and interval must be inside the dataset")
     payload = config.model_dump(mode="json")
     identity = "optimization:" + key if key else json.dumps(payload, sort_keys=True, separators=(",", ":"))
-    identifier = sha256(identity.encode()).hexdigest()
+    identifier = sha256(f"{user.id}:{identity}".encode()).hexdigest()
     with data.connect() as db:
         db.execute("SELECT pg_advisory_xact_lock(14080)")
-        existing = db.execute("SELECT * FROM optimization_studies WHERE id=%s", (identifier,)).fetchone()
+        existing = db.execute("SELECT * FROM optimization_studies WHERE id=%s AND owner_id=%s",
+                              (identifier, user.id)).fetchone()
         if existing:
             if existing["config"] != payload:
                 raise ValueError("Idempotency key already belongs to a different study")
             return existing
-        active = db.execute("SELECT count(*) AS active FROM optimization_studies WHERE status IN ('queued','running')").fetchone()
+        active = db.execute("""SELECT count(*) AS active FROM optimization_studies
+                               WHERE status IN ('queued','running') AND owner_id=%s""", (user.id,)).fetchone()
         if active["active"] >= 8:
             raise ValueError("Optimization queue is full")
-        return db.execute("INSERT INTO optimization_studies(id,config) VALUES (%s,%s) RETURNING *",
-                          (identifier, Jsonb(payload))).fetchone()
+        return db.execute("INSERT INTO optimization_studies(id,config,owner_id) VALUES (%s,%s,%s) RETURNING *",
+                          (identifier, Jsonb(payload), user.id)).fetchone()
 
 
-def read(identifier: str) -> dict:
+def read(identifier: str, user=None) -> dict:
+    """Read a study. Workers pass no user; API callers must own the study."""
     with data.connect() as db:
-        study = db.execute("SELECT * FROM optimization_studies WHERE id=%s", (identifier,)).fetchone()
+        if user is None:
+            study = db.execute("SELECT * FROM optimization_studies WHERE id=%s", (identifier,)).fetchone()
+        else:
+            study = db.execute("SELECT * FROM optimization_studies WHERE id=%s AND owner_id=%s",
+                               (identifier, user.id)).fetchone()
         if not study:
             raise KeyError(identifier)
         study["trials"] = db.execute("""
@@ -131,10 +138,11 @@ def read(identifier: str) -> dict:
         return study
 
 
-def list_studies() -> list[dict]:
+def list_studies(user) -> list[dict]:
     with data.connect() as db:
         return db.execute("""SELECT s.*, (SELECT count(*) FROM optimization_trials t WHERE t.study_id=s.id) AS completed_trials
-                             FROM optimization_studies s ORDER BY created_at DESC LIMIT 50""").fetchall()
+                             FROM optimization_studies s WHERE s.owner_id=%s
+                             ORDER BY created_at DESC LIMIT 50""", (user.id,)).fetchall()
 
 
 def transition(identifier: str, status: str, summary: dict | None = None, error: str | None = None) -> None:

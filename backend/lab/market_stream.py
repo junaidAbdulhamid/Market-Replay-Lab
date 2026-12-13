@@ -11,7 +11,7 @@ from decimal import Decimal
 from websockets.asyncio.client import connect
 from websockets.exceptions import ConnectionClosed
 
-from . import data, provider
+from . import accounts, data, provider
 
 
 CHANNELS = {"q": "quotes", "t": "trades", "b": "bars"}
@@ -27,7 +27,7 @@ async def receive(socket, timeout):
     return frame
 
 
-async def capture(symbols, feed, seconds, max_events):
+async def capture(symbols, feed, seconds, max_events, owner=None):
     if feed not in ("iex", "sip", "delayed_sip") or not symbols or len(symbols) > 10 or not all(map(data.valid_symbol, symbols)):
         raise ValueError("Select a supported feed and up to ten uppercase symbols")
     if not 1 <= seconds <= 3600 or not 1 <= max_events <= 100_000:
@@ -81,7 +81,9 @@ async def capture(symbols, feed, seconds, max_events):
                     "execution_fidelity": "top-of-book", "adjustment": "raw", "schema_version": 2,
                     "capture_end": datetime.now(timezone.utc).isoformat(), "segment_end": end_reason})
                 segments.append(record["id"])
-                print(f"Registered paper replay dataset {record['id']}", flush=True)
+                if owner is not None:
+                    accounts.grant_dataset(record["id"], owner)
+                print(f"Registered replay dataset {record['id']}", flush=True)
         if end_reason == "budget" or count >= max_events or loop.time() >= deadline:
             return segments
         if attempt < 3:
@@ -95,6 +97,8 @@ if __name__ == "__main__":
     parser.add_argument("--feed", choices=["iex", "sip", "delayed_sip"], default="iex")
     parser.add_argument("--seconds", type=int, default=60)
     parser.add_argument("--max-events", type=int, default=10000)
+    parser.add_argument("--owner", required=True, help="Email of the account that receives the captured datasets")
     args = parser.parse_args()
     data.migrate()
-    asyncio.run(capture(args.symbols, args.feed, args.seconds, args.max_events))
+    owner = accounts.user_by_email(args.owner)
+    asyncio.run(capture(args.symbols, args.feed, args.seconds, args.max_events, owner))

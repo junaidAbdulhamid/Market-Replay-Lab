@@ -5,6 +5,7 @@ from uuid import uuid4
 
 from lab import data, jobs
 from lab.config import BacktestConfig
+from tests.support import delete_user, make_user, synthetic_dataset_for
 
 
 @unittest.skipUnless(os.environ.get("MARKET_REPLAY_TEST_DB"), "Requires local PostgreSQL")
@@ -12,7 +13,12 @@ class PersistenceTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         data.migrate()
-        cls.dataset = data.synthetic()
+        cls.user = make_user()
+        cls.dataset = synthetic_dataset_for(cls.user)
+
+    @classmethod
+    def tearDownClass(cls):
+        delete_user(cls.user)
 
     def setUp(self):
         dataset = self.dataset
@@ -22,11 +28,11 @@ class PersistenceTests(unittest.TestCase):
 
     def submit(self):
         key = "integration-test-" + str(uuid4())
-        row = jobs.submit(self.config, key)
+        row = jobs.submit(self.config, self.user, key)
         self.run_ids.append(row["id"])
-        self.assertEqual(jobs.submit(self.config, key)["id"], row["id"])
+        self.assertEqual(jobs.submit(self.config, self.user, key)["id"], row["id"])
         with self.assertRaisesRegex(ValueError, "Idempotency"):
-            jobs.submit(self.config.model_copy(update={"latency_ms": 5}), key)
+            jobs.submit(self.config.model_copy(update={"latency_ms": 5}), self.user, key)
         return row
 
     def tearDown(self):
@@ -35,8 +41,8 @@ class PersistenceTests(unittest.TestCase):
 
     def test_cancel_queued_run(self):
         row = self.submit()
-        self.assertEqual(jobs.cancel(row["id"])["status"], "cancelled")
-        self.assertIsNone(jobs.read(row["id"])["result"])
+        self.assertEqual(jobs.cancel(row["id"], self.user)["status"], "cancelled")
+        self.assertIsNone(jobs.read(row["id"], self.user)["result"])
 
     def test_worker_persists_completed_run(self):
         from threading import Event
@@ -45,7 +51,7 @@ class PersistenceTests(unittest.TestCase):
         worker = jobs.start(shutdown)
         try:
             for _ in range(100):
-                persisted = jobs.read(row["id"])
+                persisted = jobs.read(row["id"], self.user)
                 if persisted["status"] not in ("queued", "running"):
                     break
                 time.sleep(0.05)
@@ -60,16 +66,16 @@ class PersistenceTests(unittest.TestCase):
         from unittest.mock import patch
 
         config = self.config.model_copy(update={"capital_cents": 123_456})
-        first = jobs.submit(config)
+        first = jobs.submit(config, self.user)
         self.run_ids.append(first["id"])
-        jobs.cancel(first["id"])
+        jobs.cancel(first["id"], self.user)
         filler = self.submit()
         with patch.object(jobs, "MAX_QUEUED", 1):
             with self.assertRaisesRegex(ValueError, "queue is full"):
-                jobs.submit(config)
-            self.assertEqual(jobs.read(first["id"])["status"], "cancelled")
-            jobs.cancel(filler["id"])
-            self.assertEqual(jobs.submit(config)["status"], "queued")
+                jobs.submit(config, self.user)
+            self.assertEqual(jobs.read(first["id"], self.user)["status"], "cancelled")
+            jobs.cancel(filler["id"], self.user)
+            self.assertEqual(jobs.submit(config, self.user)["status"], "queued")
 
     def test_cancelling_a_running_job_prevents_result_commit(self):
         from threading import Event
@@ -95,7 +101,7 @@ class PersistenceTests(unittest.TestCase):
             worker = jobs.start(shutdown)
             try:
                 self.assertTrue(reached.wait(5))
-                cancelled = jobs.cancel(row["id"])
+                cancelled = jobs.cancel(row["id"], self.user)
                 self.assertEqual(cancelled["status"], "cancelled")
                 resume.set()
                 self.assertTrue(checkpoint.wait(5))
@@ -103,6 +109,6 @@ class PersistenceTests(unittest.TestCase):
                 resume.set()
                 shutdown.set()
                 worker.join(6)
-            persisted = jobs.read(row["id"])
+            persisted = jobs.read(row["id"], self.user)
             self.assertEqual(persisted["status"], "cancelled")
             self.assertIsNone(persisted["result"])

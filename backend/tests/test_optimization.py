@@ -37,11 +37,14 @@ class OptimizationPersistenceTests(unittest.TestCase):
         from uuid import uuid4
         from lab import data, optimization
 
+        from tests.support import delete_user, make_user, synthetic_dataset_for
         data.migrate()
-        dataset = data.synthetic()
+        user = make_user()
+        self.addCleanup(delete_user, user)
+        dataset = synthetic_dataset_for(user)
         base = BacktestConfig(dataset_id=dataset["id"], symbols=["SIM"], start_ms=dataset["start_ms"],
                               end_ms=dataset["end_ms"], short=2, long=3)
-        identifier = optimization.create(config(base=base), str(uuid4()))["id"]
+        identifier = optimization.create(config(base=base), user, str(uuid4()))["id"]
         try:
             optimization.transition(identifier, "running")
             with self.assertRaises(TypeError):
