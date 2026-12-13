@@ -1,15 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
-import { timingSafeEqual, createHash } from "node:crypto";
 
+const PUBLIC = ["/login", "/signup", "/api/auth/login", "/api/auth/register"];
+
+/** Pages and API routes require a session cookie. FastAPI validates the session itself. */
 export function proxy(request: NextRequest) {
-  const credential = process.env.MARKET_WORKSPACE_CREDENTIAL;
-  if (!credential) {
-    if ((process.env.NODE_ENV !== "production" || process.env.MARKET_LOCAL_PREVIEW === "1") && ["127.0.0.1", "localhost", "[::1]"].includes(request.nextUrl.hostname)) return NextResponse.next();
-    return new NextResponse("Configure workspace authentication before remote access.", {status:503});
-  }
-  const expected = "Basic " + Buffer.from(credential).toString("base64");
-  const hash = (s:string) => createHash("sha256").update(s).digest();
-  if (!timingSafeEqual(hash(expected), hash(request.headers.get("authorization") ?? "")))
-    return new NextResponse("Workspace sign-in required.", {status:401, headers:{"WWW-Authenticate":'Basic realm="Market Replay Lab"'}});
-  return NextResponse.next();
+  const { pathname, search } = request.nextUrl;
+  if (PUBLIC.includes(pathname) || request.cookies.has("mrl_session")) return NextResponse.next();
+  if (pathname.startsWith("/api/")) return NextResponse.json({ detail: "Sign in to continue" }, { status: 401 });
+  const login = new URL("/login", request.url);
+  if (pathname !== "/") login.searchParams.set("next", pathname + search);
+  return NextResponse.redirect(login);
 }
+
+export const config = {
+  matcher: ["/((?!_next/|favicon.ico|styles.css|workbench.css|engine-style).*)"],
+};

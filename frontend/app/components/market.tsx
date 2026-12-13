@@ -5,16 +5,18 @@ import { flushSync } from "react-dom";
 import { PaperTicket } from "./execution-motion";
 import { TickChart } from "./tick-chart";
 import { Chart } from "./chart";
+import { readContext, writeContext } from "./context";
 import { api, cash, timestamp, type Dataset, type Market } from "./types";
 
 const localTime = (value: number) => new Date(value).toISOString().slice(0, 16);
 const utc = (value: string) => new Date(value + "Z").getTime();
 
-export function MarketExplorer({ datasets, refresh, rememberDataset = false }: { rememberDataset?: boolean; datasets: Dataset[]; refresh: () => Promise<void> }) {
-  const [selected, updateSelected] = useState(() => rememberDataset ? sessionStorage.getItem("research.dataset") ?? "" : "");
+export function MarketExplorer({ datasets, refresh }: { datasets: Dataset[]; refresh: () => Promise<void> }) {
+  const [selected, updateSelected] = useState("");
+  useEffect(() => updateSelected(readContext().dataset ?? ""), []);
   function setSelected(id: string) {
     updateSelected(id);
-    if (rememberDataset) sessionStorage.setItem("research.dataset", id);
+    writeContext({ dataset: id });
   }
   const dataset = datasets.find(item => item.id === selected) ?? datasets[0];
   const [symbol, setSymbol] = useState("");

@@ -75,11 +75,18 @@ export async function api<T>(path: string, body?: unknown): Promise<T> {
   const response = await fetch("/api/lab/" + path, body === undefined ? undefined : {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
   });
-  const result = await response.json();
-  if (!response.ok) {
-    const detail = result.detail;
-    throw new Error(typeof detail === "string" ? detail :
-      Array.isArray(detail) ? detail.map(item => item.msg).join(". ") : "Request failed");
+  if (response.status === 401 && typeof window !== "undefined") {
+    window.location.assign("/login?next=" + encodeURIComponent(location.pathname + location.search));
+    throw new Error("Sign in to continue");
   }
-  return result;
+  const text = await response.text();
+  let result: { detail?: unknown } | null = null;
+  try { result = text ? JSON.parse(text) : null; } catch { /* handled below */ }
+  if (!response.ok) {
+    const detail = result?.detail;
+    throw new Error(typeof detail === "string" ? detail :
+      Array.isArray(detail) ? detail.map(item => item.msg).join(". ") : `Request failed (HTTP ${response.status})`);
+  }
+  if (result === null && text) throw new Error("The API returned an unreadable response");
+  return result as T;
 }

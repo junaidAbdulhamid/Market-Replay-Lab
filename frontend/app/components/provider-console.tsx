@@ -14,12 +14,10 @@ export function ProviderConsole({ settings }: { settings: boolean }) {
   const [datasets, setDatasets] = useState<Dataset[]>([]);
   const [error, setError] = useState("");
   const [feed, setFeed] = useState("iex");
-  const [dataset, setDataset] = useState("");
   useEffect(() => {
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
     setFeed(localStorage.getItem("research.feed") ?? "iex");
-    setDataset(sessionStorage.getItem("research.dataset") ?? "");
     async function load() {
       try {
         const [status, catalog] = await Promise.all([api<ProviderStatus>("datasets/provider-status"), api<Dataset[]>("datasets")]);
@@ -38,10 +36,7 @@ export function ProviderConsole({ settings }: { settings: boolean }) {
       {settings ? <>
         <label>Default import feed <select value={feed} onChange={e => {setFeed(e.target.value); localStorage.setItem("research.feed", e.target.value);}}>
           <option value="iex">IEX</option><option value="sip">SIP</option></select></label>
-        <p><label>Dataset for this tab <select value={dataset} onChange={e => {setDataset(e.target.value); sessionStorage.setItem("research.dataset", e.target.value);}}>
-          <option value="">Default available dataset</option>
-          {datasets.map(record => <option key={record.id} value={record.id}>{record.symbols.join(", ")} · {record.provenance.mode} · {record.id.slice(0,12)}</option>)}
-        </select></label></p>
+        <p>{datasets.length} dataset{datasets.length === 1 ? "" : "s"} available to your account.</p>
         <p>Historical event types · {report.supported_types.join(", ")}</p><a className="btn" href="/market-data">Open Market Data Explorer</a>
       </> : <>
         <p>{report.storage.datasets} registered file manifests · {Number(report.storage.bytes).toLocaleString()} bytes</p>

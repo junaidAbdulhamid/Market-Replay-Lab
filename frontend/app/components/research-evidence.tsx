@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { readContext, writeContext } from "./context";
 import { api, type Market, type Run } from "./types";
 
 export function ResearchEvidence({ mode }: { mode: "ml-research" | "ai-research" }) {
@@ -12,7 +13,7 @@ export function ResearchEvidence({ mode }: { mode: "ml-research" | "ai-research"
     api<Run[]>("backtests").then(rows => {
       const complete = rows.filter(row => row.status === "completed");
       setRuns(complete);
-      const preferred = new URLSearchParams(location.search).get("run") ?? sessionStorage.getItem("research.run");
+      const preferred = readContext().run;
       select(complete.find(row => row.id === preferred)?.id ?? complete[0]?.id ?? "");
     }).catch(e => setError(e.message));
   }, []);
@@ -48,9 +49,9 @@ export function ResearchEvidence({ mode }: { mode: "ml-research" | "ai-research"
   }, [selected, runs, mode]);
   const run = runs.find(row => row.id === selected);
   return <main className="main"><div className="bar"><strong>{mode === "ai-research" ? "Run evidence" : "Historical prediction baseline"}</strong></div><section className="pad">
-    <label>Completed run <select value={selected} onChange={e => {select(e.target.value); sessionStorage.setItem("research.run",e.target.value); const url=new URL(location.href); url.searchParams.set("run",e.target.value); history.replaceState(null,"",url);}}>{runs.map(row => <option key={row.id} value={row.id}>{row.config.strategy} · {row.id.slice(0,12)}</option>)}</select></label>
+    <label>Completed run <select value={selected} onChange={e => { select(e.target.value); const run = runs.find(row => row.id === e.target.value); writeContext({ run: e.target.value, dataset: run?.config.dataset_id }); }}>{runs.map(row => <option key={row.id} value={row.id}>{row.config.strategy} · {row.id.slice(0,12)}</option>)}</select></label>
     {run && <p>Dataset <code>{run.config.dataset_id}</code></p>}
     <p role="status">{error || evidence || (selected ? "Loading evidence…" : "No completed runs available.")}</p>
-    {run && <a className="btn" href={"/replay?run="+selected}>Inspect replay</a>}
+    {run && <a className="btn" href={"/replay?run=" + selected + "&dataset=" + run.config.dataset_id}>Inspect replay</a>}
   </section></main>;
 }

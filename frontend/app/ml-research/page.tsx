@@ -1,6 +1,8 @@
-import { OverviewShell } from "../(overview)/overview";
+import { AppShell } from "../components/app-shell";
 import { ResearchEvidence } from "../components/research-evidence";
 
+export const metadata = { title: "ML Research · Market Replay Lab" };
+
 export default function Page() {
-  return <OverviewShell page="ml-research" operationalTitle="ML Research" panels={<ResearchEvidence mode="ml-research" />} />;
+  return <AppShell title="ML Research"><ResearchEvidence mode="ml-research" /></AppShell>;
 }

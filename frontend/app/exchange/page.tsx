@@ -1,5 +1,8 @@
-import { OverviewShell } from "../(overview)/overview";
+import { AppShell } from "../components/app-shell";
+import WorkspaceApp from "../components/workspace-app";
+
+export const metadata = { title: "Exchange · Market Replay Lab" };
 
 export default function Page() {
-  return <OverviewShell page="exchange" />;
+  return <AppShell title="Exchange"><WorkspaceApp initialWorkspace="Exchange" /></AppShell>;
 }

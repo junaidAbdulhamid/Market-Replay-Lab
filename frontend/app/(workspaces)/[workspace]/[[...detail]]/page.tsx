@@ -1,27 +1,25 @@
-import { ProviderConsole } from "../../../components/provider-console";
-import { notFound, redirect } from "next/navigation";
-import WorkspaceApp from "../../../components/workspace-app";
-import type { Workspace } from "../../../components/workspace-nav";
-import { OverviewShell } from "../../../(overview)/overview";
+import { notFound, permanentRedirect } from "next/navigation";
 
-const workspaces: Record<string, Workspace> = {
-  workbench: "Market Data", marketdata: "Market Data", strategystudio: "Strategy Studio", "strategy-studio": "Strategy Studio",
-  "backtesting-workbench": "Backtesting", "analytics-workbench": "Analytics", "experiments-workbench": "Experiments",
-  "optimization-workbench": "Optimization", "replay-workbench": "Replay", "exchange-workbench": "Exchange",
-  "orders-workbench": "Orders", "portfolio-workbench": "Portfolio", "risk-workbench": "Risk Center",
+/** Earlier URLs kept working as redirects to the canonical pages. */
+const aliases: Record<string, string> = {
+  home: "/", workbench: "/market-data", marketdata: "/market-data", strategystudio: "/strategy-studio",
+  "backtesting-workbench": "/backtesting", "analytics-workbench": "/analytics", "experiments-workbench": "/experiments",
+  "optimization-workbench": "/optimization", "replay-workbench": "/replay", "exchange-workbench": "/exchange",
+  "orders-workbench": "/orders", "portfolio-workbench": "/portfolio", "risk-workbench": "/risk",
+  papertrading: "/replay", "paper-trading": "/replay", mlresearch: "/ml-research", airesearch: "/ai-research",
+  systemhealth: "/system-health", fixture: "/experiments",
 };
 
-export default async function WorkspacePage({ params }: { params: Promise<{ workspace: string; detail?: string[] }> }) {
-  const { workspace, detail } = await params;
-  if (workspace === "experiments" && detail?.length === 1) return <OverviewShell page="backtesting" runId={detail[0]} />;
-  if (detail?.length) notFound();
-  if (["settings", "system-health", "systemhealth"].includes(workspace)) {
-    const settings = workspace === "settings";
-    return <OverviewShell operationalTitle={settings ? "Settings" : "System Health"} panels={<ProviderConsole settings={settings} />} />;
+export default async function LegacyPage({ params, searchParams }: {
+  params: Promise<{ workspace: string; detail?: string[] }>; searchParams: Promise<Record<string, string | string[]>>;
+}) {
+  const [{ workspace, detail }, query] = await Promise.all([params, searchParams]);
+  const forward = new URLSearchParams(Object.entries(query).flatMap(([key, value]) =>
+    (Array.isArray(value) ? value : [value]).map(item => [key, item] as [string, string])));
+  if (workspace === "experiments" && detail?.length === 1) {
+    forward.set("run", detail[0]);
+    permanentRedirect("/backtesting?" + forward);
   }
-  if (["papertrading", "paper-trading"].includes(workspace)) redirect("/replay");
-  if (workspace === "mlresearch") redirect("/ml-research");
-  if (workspace === "airesearch") redirect("/ai-research");
-  if (!Object.hasOwn(workspaces, workspace)) notFound();
-  return <WorkspaceApp initialWorkspace={workspaces[workspace]} />;
+  if (detail?.length || !Object.hasOwn(aliases, workspace)) notFound();
+  permanentRedirect(aliases[workspace] + (forward.size ? "?" + forward : ""));
 }

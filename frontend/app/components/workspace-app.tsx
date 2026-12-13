@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { readContext, withContext, writeContext } from "./context";
 import { Chart } from "./chart";
 import { MarketExplorer } from "./market";
 import { Analytics, EventTable, FilledOrders, metric, Orders, PortfolioView, ReplayView, RiskView } from "./results";
@@ -9,7 +9,7 @@ import { api, label, type Comparison, type Dataset, type Point, type Run, type R
 
 import { OptimizationView } from "./optimization";
 import { researchRoutes } from "./research-session";
-import { WorkspaceNav, type Workspace } from "./workspace-nav";
+import type { Workspace } from "./workspace-nav";
 
 function PythonSource({ source }: { source: string }) {
   return <pre className="source-list"><code>{source.trimEnd().split("\n").map((line, row) => (
@@ -64,10 +64,11 @@ function StrategyStudio({ catalog, selected, select, configure, values, openBack
   </section></>;
 }
 
-function BacktestForm({ datasets, strategy, parameters, submit, rememberDataset }: {
-  rememberDataset: boolean; datasets: Dataset[]; strategy: Strategy | undefined; parameters: Record<string, number>; submit: (config: RunConfig) => Promise<void>;
+function BacktestForm({ datasets, strategy, parameters, submit }: {
+  datasets: Dataset[]; strategy: Strategy | undefined; parameters: Record<string, number>; submit: (config: RunConfig) => Promise<void>;
 }) {
-  const [datasetId, setDatasetId] = useState(() => rememberDataset ? sessionStorage.getItem("research.dataset") ?? "" : "");
+  const [datasetId, setDatasetId] = useState("");
+  useEffect(() => setDatasetId(readContext().dataset ?? ""), []);
   const dataset = datasets.find(item => item.id === datasetId) ?? datasets[0];
   const [symbols, setSymbols] = useState<string[] | null>(null);
   const [pending, setPending] = useState(false);
@@ -100,8 +101,8 @@ function BacktestForm({ datasets, strategy, parameters, submit, rememberDataset 
   }
   return <section><h2>Run configuration</h2>
     {dataset ? <form className="config" onSubmit={run} key={dataset.id}>
-      <label>Run dataset<select value={dataset.id} onChange={e => { setDatasetId(e.target.value); if (rememberDataset) sessionStorage.setItem("research.dataset", e.target.value); setSymbols(null); }}>
-        {datasets.map(item => <option key={item.id} value={item.id}>{item.provenance.provider} · {item.id.slice(0, 8)}</option>)}
+      <label>Run dataset<select value={dataset.id} onChange={e => { setDatasetId(e.target.value); writeContext({ dataset: e.target.value }); setSymbols(null); }}>
+        {datasets.map(item => <option key={item.id} value={item.id}>{item.symbols.join(", ")} · {item.provenance.provider} · {item.id.slice(0, 8)}</option>)}
       </select></label>
       <fieldset><legend>Instruments</legend>{dataset.symbols.map(symbol => <label key={symbol} className="check">
         <input type="checkbox" checked={selected.includes(symbol)} onChange={e =>
@@ -116,7 +117,7 @@ function BacktestForm({ datasets, strategy, parameters, submit, rememberDataset 
       </div></details>
       <p>{strategy?.name ?? "Select a strategy"} · {parameters.quantity} shares</p>
       <button className="primary" disabled={pending || !selected.length || Boolean(strategyIssue(strategy, parameters))}>Run backtest</button>
-    </form> : <p>A dataset is required.</p>}
+    </form> : <p>Import a historical dataset in <a href="/market-data">Market Data</a> before running a backtest.</p>}
   </section>;
 }
 
@@ -124,6 +125,12 @@ function ComparisonView({ runs, rerun }: { runs: Run[]; rerun: (config: RunConfi
   const finished = runs.filter(run => run.status === "completed");
   const [a, setA] = useState("");
   const [b, setB] = useState("");
+  const [autoload, setAutoload] = useState(false);
+  useEffect(() => {
+    const query = new URLSearchParams(location.search);
+    setA(query.get("a") ?? ""); setB(query.get("b") ?? "");
+    setAutoload(Boolean(query.get("a") && query.get("b")));
+  }, []);
   const [data, setData] = useState<{ comparison: Comparison; a: Run; b: Run } | null>(null);
   const [error, setError] = useState("");
   const [latency, setLatency] = useState(250);
@@ -148,6 +155,9 @@ function ComparisonView({ runs, rerun }: { runs: Run[]; rerun: (config: RunConfi
       ]);
       setData({ comparison, a: first, b: second });
       setCursor(0);
+      const url = new URL(location.href);
+      url.searchParams.set("a", a); url.searchParams.set("b", b);
+      history.replaceState(null, "", url);
     } catch (failure) {
       setError((failure as Error).message);
     } finally {
@@ -155,8 +165,11 @@ function ComparisonView({ runs, rerun }: { runs: Run[]; rerun: (config: RunConfi
     }
   }
 
+  useEffect(() => {
+    if (autoload && a && b && finished.some(run => run.id === a) && finished.some(run => run.id === b)) { setAutoload(false); void load(); }
+  });
   const order = data?.comparison.first_order;
-  return <><div className="workspace-title"><h1>Experiment Comparison</h1><Link href="/fixture">Synthetic latency demo ↗</Link></div>
+  return <><div className="workspace-title"><h1>Experiment Comparison</h1></div>
     {finished.length < 2 && <p>Complete two backtests to compare them.</p>}
     <div className="toolbar">{[["Run A", a, setA], ["Run B", b, setB]].map(([title, value, setter]) =>
       <label key={String(title)}>{String(title)}<select value={String(value)} disabled={loading} onChange={e => {
@@ -209,10 +222,9 @@ function ComparisonView({ runs, rerun }: { runs: Run[]; rerun: (config: RunConfi
   </>;
 }
 
-export default function WorkspaceApp({ initialWorkspace = "Market Data", embedded = false, runId }: { initialWorkspace?: Workspace; embedded?: boolean; runId?: string }) {
+export default function WorkspaceApp({ initialWorkspace = "Market Data" }: { initialWorkspace?: Workspace }) {
   const surface = useRef<HTMLElement>(null);
-  const [compact, setCompact] = useState(false);
-  const [view, setView] = useState<Workspace>(initialWorkspace);
+  const view = initialWorkspace;
   const [datasets, setDatasets] = useState<Dataset[]>([]);
   const [catalog, setCatalog] = useState<Strategy[]>([]);
   const [strategy, setStrategy] = useState("moving_average");
@@ -220,31 +232,25 @@ export default function WorkspaceApp({ initialWorkspace = "Market Data", embedde
   const activeStrategy = catalog.find(item => item.id === strategy);
   const params = { ...activeStrategy?.defaults, ...drafts[strategy] };
   const [runs, setRuns] = useState<Run[]>([]);
-  const [selected, updateSelected] = useState(runId ?? "");
+  const [selected, updateSelected] = useState("");
   useEffect(() => {
-    if (!embedded) return;
     const query = new URLSearchParams(window.location.search);
     if (initialWorkspace === "Replay" && query.has("time") && Number.isFinite(Number(query.get("time"))))
       setStartReplay({time: Number(query.get("time")), kind: query.get("kind") ?? undefined, order: query.get("order") ?? undefined});
-    if (runId) sessionStorage.setItem("research.run", runId);
-    updateSelected(runId ?? query.get("run") ?? sessionStorage.getItem("research.run") ?? "");
+    updateSelected(readContext().run ?? "");
+    // Unsaved strategy parameter drafts are per tab; the selected run and dataset are always in the URL.
     setStrategy(sessionStorage.getItem("research.strategy") ?? "moving_average");
     try { setDrafts(JSON.parse(sessionStorage.getItem("research.parameters") ?? "{}")); } catch { setDrafts({}); }
-  }, [embedded, runId, initialWorkspace]);
+  }, [initialWorkspace]);
   function setSelected(id: string) {
     updateSelected(id);
-    if (embedded) {
-      sessionStorage.setItem("research.run", id);
-      const url = new URL(location.href);
-      url.searchParams.set("run", id);
-      history.replaceState(null, "", url);
-    }
+    const run = runs.find(item => item.id === id);
+    writeContext(run ? { run: id, dataset: run.config.dataset_id } : { run: id || null });
   }
   function navigate(next: Workspace) {
-    if (!embedded || next === view) { setView(next); return; }
     sessionStorage.setItem("research.strategy", strategy);
     sessionStorage.setItem("research.parameters", JSON.stringify(drafts));
-    window.location.assign(researchRoutes[next] + (selected ? "?run=" + encodeURIComponent(selected) : ""));
+    if (next !== view) window.location.assign(withContext(researchRoutes[next], { ...readContext(), run: selected || undefined }));
   }
   const [detail, setDetail] = useState<Run | null>(null);
   const [startReplay, setStartReplay] = useState<{ time: number; kind?: string; order?: string }>();
@@ -274,13 +280,16 @@ export default function WorkspaceApp({ initialWorkspace = "Market Data", embedde
         if (failures) setError("");
         failures = 0;
         setDetail(run);
+        if (readContext().dataset !== run.config.dataset_id) writeContext({ run: run.id, dataset: run.config.dataset_id });
         setRuns(previous => previous.some(item => item.id === run.id)
           ? previous.map(item => item.id === run.id ? { ...run, result: undefined } : item)
           : [{ ...run, result: undefined }, ...previous]);
         if (["queued", "running"].includes(run.status)) timer = setTimeout(poll, 350);
       } catch (failure) {
         if (!active) return;
-        setError((failure as Error).message);
+        const message = (failure as Error).message;
+        if (message === "Record not found") { setError("This run does not exist or belongs to another account."); return; }
+        setError(message);
         if (++failures < 4) timer = setTimeout(poll, 500 * failures);
       }
     }
@@ -312,12 +321,11 @@ export default function WorkspaceApp({ initialWorkspace = "Market Data", embedde
     }
   }
   function jump(time: number, kind?: string, order?: string) {
-    if (embedded) {
-      const query = new URLSearchParams({ time: String(time) });
-      if (kind) query.set("kind", kind);
-      if (order) query.set("order", order);
-      window.location.assign("/replay?" + query);
-    } else { setStartReplay({ time, kind, order }); setView("Replay"); }
+    const query = new URLSearchParams({ time: String(time) });
+    if (kind) query.set("kind", kind);
+    if (order) query.set("order", order);
+    if (view === "Replay") { setStartReplay({ time, kind, order }); return; }
+    window.location.assign(withContext("/replay?" + query, { ...readContext(), run: selected || undefined }));
   }
 
   useEffect(() => {
@@ -329,31 +337,21 @@ export default function WorkspaceApp({ initialWorkspace = "Market Data", embedde
     return () => animation?.cancel();
   }, [view]);
 
-  return <div className={embedded ? "engine-surface" : undefined}>
-        <link rel="stylesheet" href={embedded ? "/engine-style" : "/workbench.css"} />
-        {!embedded && <>
-        <header className="masthead">
-          <strong><svg aria-hidden="true" width="28" height="28" viewBox="0 0 28 28" fill="none">
-            <path d="M3 20 9 9l5 8 5-11 6 5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>Market Replay Lab</strong>
-          <span className="paper-mode">PAPER MODE</span>
-        </header></>}
-  <div className={embedded ? undefined : "shell"} data-compact={compact}>
-    {!embedded && <WorkspaceNav view={view} compact={compact} toggle={() => setCompact(value => !value)}
-      select={item => { setView(item); setStartReplay(undefined); }} />}
+  return <div className="engine-surface">
+        <link rel="stylesheet" href="/engine-style" />
+  <div>
     <main ref={surface} className="workspace" data-workspace={view}>
-      <div className="workspace-crumb"><span>Workspace</span><span aria-hidden="true">/</span><strong>{view}</strong></div>
       {current && <p className="dataset-provenance">Dataset {current.config.dataset_id.slice(0, 12)} · {
         datasets.find(item => item.id === current.config.dataset_id)?.provenance.mode ?? "Source unavailable"
       } · Simulated execution</p>}
       {error && <p role="alert" className="notice">{error}</p>}
       {loading && <p role="status">Loading workspace…</p>}
-      {view === "Market Data" && <MarketExplorer rememberDataset={embedded} datasets={datasets} refresh={refresh} />}
-      {view === "Strategy Studio" && <StrategyStudio catalog={catalog} selected={strategy} select={value => { setStrategy(value); if (embedded) sessionStorage.setItem("research.strategy", value); }}
+      {view === "Market Data" && <MarketExplorer datasets={datasets} refresh={refresh} />}
+      {view === "Strategy Studio" && <StrategyStudio catalog={catalog} selected={strategy} select={value => { setStrategy(value); sessionStorage.setItem("research.strategy", value); }}
         configure={(key, value) => {
           const next = { ...drafts, [strategy]: { ...drafts[strategy], [key]: value } };
           setDrafts(next);
-          if (embedded) sessionStorage.setItem("research.parameters", JSON.stringify(next));
+          sessionStorage.setItem("research.parameters", JSON.stringify(next));
         }} values={params} openBacktest={() => navigate("Backtesting")} run={current} runs={runs} selectRun={setSelected} />}
       {view === "Experiments" && <ComparisonView runs={runs} rerun={submit} />}
       {view === "Optimization" && <OptimizationView runs={runs} />}
@@ -367,7 +365,7 @@ export default function WorkspaceApp({ initialWorkspace = "Market Data", embedde
           </select></label>
         </div>
         {view === "Backtesting" && <div className="backtest-layout">
-          <div><BacktestForm rememberDataset={embedded} datasets={datasets} strategy={activeStrategy} parameters={params} submit={submit} /></div>
+          <div><BacktestForm datasets={datasets} strategy={activeStrategy} parameters={params} submit={submit} /></div>
           <div className="stack">
             {!current && <section><h2>Run results</h2><p>{selected ? "Loading run…" : "Submit a backtest or select a previous run."}</p></section>}
             {current && <section><div className="panel-head"><h2>Run status</h2><span className="badge" role="status">{current.status}</span></div>
@@ -386,7 +384,10 @@ export default function WorkspaceApp({ initialWorkspace = "Market Data", embedde
             </>}
           </div>
         </div>}
-        {view !== "Backtesting" && !current?.result && <p>Select a completed backtest to inspect {view.toLowerCase()}.</p>}
+        {view !== "Backtesting" && !current?.result && <section className="empty-state"><h2>No completed run selected</h2>
+          <p>{selected && current ? `Run ${current.id.slice(0, 12)} is ${current.status}. Results appear here when it completes.` :
+            runs.length ? "Choose a completed run above, or open one from Home." : "You have no backtests yet."}</p>
+          <a href={withContext("/backtesting")}>Configure a backtest</a></section>}
         {current?.result && view === "Analytics" && <Analytics run={current} />}
         {current?.result && view === "Orders" && <Orders key={current.id} result={current.result} onReplay={jump} />}
         {current?.result && view === "Portfolio" && <PortfolioView key={current.id} result={current.result} />}
