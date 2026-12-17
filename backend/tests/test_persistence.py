@@ -87,7 +87,7 @@ class PersistenceTests(unittest.TestCase):
         checkpoint = Event()
         shutdown = Event()
 
-        def blocked_run(config, events, progress):
+        def blocked_run(config, events, progress, **_):
             reached.set()
             if not resume.wait(5):
                 raise RuntimeError("test run did not resume")

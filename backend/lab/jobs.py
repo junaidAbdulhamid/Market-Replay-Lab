@@ -3,16 +3,29 @@
 import hashlib
 import json
 import logging
+import os
 from threading import Event, Thread
 
 from psycopg.types.json import Jsonb
 
-from . import data
+from . import data, run_log
 from .backtest import run
 from .config import BacktestConfig
 
 logger = logging.getLogger(__name__)
 MAX_QUEUED = 32
+
+
+def max_run_events() -> int:
+    return int(os.environ.get("MARKET_MAX_RUN_EVENTS", "5000000"))
+
+
+def window_events(dataset_id: str, symbols: list[str], start_ms: int, end_ms: int, user) -> dict:
+    """Event count for a backtest window and the per-run limit, so clients can warn before submitting."""
+    metadata = data.dataset(dataset_id, user)
+    if not symbols or set(symbols) - set(metadata["symbols"]):
+        raise ValueError("Selected instrument is unavailable in this dataset")
+    return {"events": data.count_events(dataset_id, symbols, start_ms, end_ms), "limit": max_run_events()}
 
 
 class Cancelled(Exception):
@@ -25,15 +38,11 @@ def submit(config: BacktestConfig, user, key: str | None = None) -> dict:
         raise ValueError("Selected instrument is unavailable in this dataset")
     if config.start_ms < metadata["start_ms"] or config.end_ms > metadata["end_ms"]:
         raise ValueError("Run interval is outside dataset coverage")
-    if metadata["quality"]["events"] > 100_000:
-        import duckdb
-        with duckdb.connect() as connection:
-            count = connection.execute(
-                "SELECT count(*) FROM read_parquet(?) WHERE symbol = ANY(?) AND time_ms BETWEEN ? AND ?",
-                [str(data.ROOT / (config.dataset_id + ".parquet")), config.symbols, config.start_ms, config.end_ms],
-            ).fetchone()[0]
-        if count > 100_000:
-            raise ValueError(f"Selected window has {count:,} events. Shorten it to at most 100,000.")
+    count = data.count_events(config.dataset_id, config.symbols, config.start_ms, config.end_ms)
+    if count == 0:
+        raise ValueError("Selected window has no market events")
+    if count > max_run_events():
+        raise ValueError(f"Selected window has {count:,} events. Shorten it to at most {max_run_events():,}.")
     payload = config.model_dump(mode="json")
     identity = "key:" + key if key else json.dumps(payload, sort_keys=True)
     # Run identifiers are scoped to their owner so identical configurations never collide across users.
@@ -67,6 +76,13 @@ def read(run_id: str, user) -> dict:
                             WHERE id=%s AND owner_id=%s""", (run_id, user.id)).fetchone()
     if row is None:
         raise KeyError(run_id)
+    result = row["result"]
+    if result is not None and "events" in result:
+        # Runs recorded before event logs moved out of the database are migrated on first read.
+        count = run_log.write(run_id, result.pop("events"))
+        result["event_count"] = count
+        with data.connect() as db:
+            db.execute("UPDATE runs SET result=%s WHERE id=%s", (Jsonb(result), run_id))
     return row
 
 
@@ -99,12 +115,20 @@ def _process(row: dict, shutdown: Event) -> None:
 
     try:
         config = BacktestConfig.model_validate({"engine_version": "1", **row["config"]})
-        events = data.query(config.dataset_id, config.symbols, config.start_ms, config.end_ms, limit=100_001)
+        total = data.count_events(config.dataset_id, config.symbols, config.start_ms, config.end_ms)
+        if total > max_run_events():
+            raise ValueError(f"Selected window has {total:,} events. Shorten it to at most {max_run_events():,}.")
         progress(0)
-        result = run(config, events, progress)
+        with run_log.Writer(run_id) as log:
+            events = data.iter_events(config.dataset_id, config.symbols, config.start_ms, config.end_ms)
+            result = run(config, events, progress, total=total, sink=log.append)
+            result["event_count"] = log.commit()
         with data.connect() as db:
-            db.execute("UPDATE runs SET status='completed', progress=100, result=%s WHERE id=%s AND status='running'",
-                       (Jsonb(result), run_id))
+            cursor = db.execute(
+                "UPDATE runs SET status='completed', progress=100, result=%s WHERE id=%s AND status='running'",
+                (Jsonb(result), run_id))
+            if cursor.rowcount != 1:
+                run_log.remove(run_id)
     except Cancelled:
         if shutdown.is_set():
             with data.connect() as db:

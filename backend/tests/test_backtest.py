@@ -1,5 +1,9 @@
+import os
 import unittest
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
+from lab import run_log
 from lab.backtest import run
 from lab.comparison import compare
 from lab.config import BacktestConfig
@@ -42,8 +46,11 @@ class BacktestTests(unittest.TestCase):
         variant = self.config.model_copy(update={"max_order_quantity": 1})
         b = run(variant, events(), lambda _: None)
         self.assertEqual(b["metrics"]["rejection_rate"], 1)
-        result = compare({"config": self.config.model_dump(), "result": a},
-                         {"config": variant.model_dump(), "result": b})
+        with TemporaryDirectory() as folder, patch.dict(os.environ, {"MARKET_REPLAY_RUNS": folder}):
+            run_log.write("a" * 64, a.pop("events"))
+            run_log.write("b" * 64, b.pop("events"))
+            result = compare({"id": "a" * 64, "config": self.config.model_dump(), "result": a},
+                             {"id": "b" * 64, "config": variant.model_dump(), "result": b})
         self.assertIsNone(result["first_decision"])
         self.assertTrue(result["first_order"]["evidence_a"])
         self.assertEqual(result["first_order"]["b"]["status"], "rejected")

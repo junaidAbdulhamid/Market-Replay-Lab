@@ -46,7 +46,9 @@ export type Point = {
 };
 
 export type Result = {
-  orders: Order[]; events: ReplayEvent[]; curve: Point[];
+  orders: Order[]; curve: Point[];
+  /** Entries in the run's event log, served in pages from /backtests/{id}/events. */
+  event_count?: number; market_events?: number;
   positions: Record<string, { quantity: number; basis_cents: number; mark_cents: number }>;
   metrics: Record<string, number | null | number[] | { month: string; return: number }[]>;
   risk?: Record<string, number>;

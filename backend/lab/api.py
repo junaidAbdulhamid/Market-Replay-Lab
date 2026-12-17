@@ -11,7 +11,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from pydantic import AwareDatetime, BaseModel, Field
 from typing import Literal
 
-from . import accounts, data, ingestions, jobs, provider
+from . import accounts, data, ingestions, jobs, provider, run_log
 from .accounts import User
 from .auth_api import current_user, router as auth_router
 from .comparison import compare
@@ -127,6 +127,18 @@ def dataset_events(version: str, symbol: str, start: int = Query(ge=0), end: int
     return call(data.query, version, [symbol], start, end, limit, kind, offset)
 
 
+@app.get("/api/v1/datasets/{version}/count")
+def dataset_window_count(version: str, symbols: str, start: int = Query(ge=0), end: int = Query(ge=0),
+                         user: User = Depends(current_user)):
+    """Events a backtest over this window would replay, with the per-run limit."""
+    if end < start:
+        raise HTTPException(422, "End must be at or after start")
+    selected = [symbol for symbol in symbols.split(",") if symbol]
+    if not selected or not all(data.valid_symbol(symbol) for symbol in selected):
+        raise HTTPException(422, "Select valid uppercase equity symbols")
+    return call(jobs.window_events, version, selected, start, end, user)
+
+
 @app.post("/api/v1/datasets/import", status_code=201)
 def import_history(request: HistoricalImport, user: User = Depends(current_user)):
     validate_import(request)
@@ -198,6 +210,50 @@ def compare_runs(a: str, b: str, user: User = Depends(current_user)):
 @app.get("/api/v1/backtests/{run_id}")
 def read_backtest(run_id: str, user: User = Depends(current_user)):
     return call(jobs.read, run_id, user)
+
+
+def completed_log(run_id: str, user: User) -> dict:
+    row = call(jobs.read, run_id, user)
+    if row["status"] != "completed" or not run_log.exists(run_id):
+        raise HTTPException(409, "The run has no event log until it completes")
+    return row
+
+
+@app.get("/api/v1/backtests/{run_id}/events")
+def backtest_events(run_id: str, offset: int = Query(0, ge=0), limit: int = Query(500, ge=0, le=run_log.MAX_PAGE),
+                    kinds: str | None = None, symbol: str | None = None, order_id: str | None = Query(None, max_length=120),
+                    until: int | None = Query(None, ge=0), before_ms: int | None = Query(None, ge=0),
+                    after_ms: int | None = Query(None, ge=0), latest: bool = False,
+                    user: User = Depends(current_user)):
+    """A page of the run's event log. latest=true returns the final matches (still in log order)."""
+    completed_log(run_id, user)
+    return call(lambda: run_log.page(run_id, offset=offset, limit=limit, symbol=symbol, order_id=order_id,
+                                     kinds=[kind for kind in (kinds or "").split(",") if kind] or None,
+                                     until=until, before_ms=before_ms, after_ms=after_ms, latest=latest))
+
+
+@app.get("/api/v1/backtests/{run_id}/events/summary")
+def backtest_event_summary(run_id: str, user: User = Depends(current_user)):
+    completed_log(run_id, user)
+    return call(run_log.summary, run_id)
+
+
+@app.get("/api/v1/backtests/{run_id}/events/locate")
+def backtest_event_locate(run_id: str, time_ms: int = Query(ge=0), kind: str | None = None,
+                          order_id: str | None = Query(None, max_length=120), user: User = Depends(current_user)):
+    completed_log(run_id, user)
+    return {"index": call(run_log.locate, run_id, time_ms, kind, order_id)}
+
+
+@app.get("/api/v1/backtests/{run_id}/frame")
+def backtest_frame(run_id: str, index: int = Query(ge=0), symbol: str = Query(max_length=20),
+                   user: User = Depends(current_user)):
+    """Top of book for an instrument as of one event in the run's log."""
+    completed_log(run_id, user)
+    try:
+        return call(run_log.frame, run_id, index, symbol)
+    except IndexError as error:
+        raise HTTPException(404, "Event index is outside the run's event log") from error
 
 
 @app.post("/api/v1/backtests/{run_id}/cancel")

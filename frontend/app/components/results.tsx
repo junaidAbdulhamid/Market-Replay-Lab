@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { DepthCurve, EquityCurve, FillMeter, PaperTicket, RollingValue } from "./execution-motion";
 import { TickChart, TickClock } from "./tick-chart";
 import { Chart } from "./chart";
-import { cash, label, percentage, timestamp, type Order, type ReplayEvent, type Result, type Run } from "./types";
+import { api, cash, label, percentage, timestamp, type Order, type ReplayEvent, type Result, type Run } from "./types";
+import { eventsPath, useEventWindow, useServer, type EventPage, type EventSummary, type LoggedEvent } from "./run-events";
 
 const percentMetrics = new Set(["total_return", "annualized_return", "max_drawdown", "win_rate", "fill_rate",
   "completion_rate", "rejection_rate", "partial_fill_frequency", "benchmark_return", "relative_return"]);
@@ -151,32 +152,53 @@ export function EventTable({ events }: { events: ReplayEvent[] }) {
           event.kind === "fill" ? `${event.quantity} @ ${cash(event.price_cents!)}` : event.close ? cash(event.close) : event.quantity ?? "—")}</td></tr>)}</tbody></table></div>;
 }
 
-export function ReplayView({ result, initialEvent, runId, exchangeOnly = false }: { result: Result; runId?: string; initialEvent?: { time: number; kind?: string; order?: string }; exchangeOnly?: boolean }) {
-  const events = result.events;
-  const target = initialEvent && events.findIndex(event => event.time_ms === initialEvent.time &&
-    (!initialEvent.kind || event.kind === initialEvent.kind) && (!initialEvent.order || event.order_id === initialEvent.order));
-  const index = target !== undefined && target >= 0 ? target :
-    initialEvent ? Math.max(0, events.findIndex(event => event.time_ms >= initialEvent.time)) : 0;
-  const [step, setStep] = useState(Math.max(0, index));
+export function ReplayView({ run, initialEvent, exchangeOnly = false }: { run: Run; initialEvent?: { time: number; kind?: string; order?: string }; exchangeOnly?: boolean }) {
+  const runId = run.id;
+  const result = run.result!;
+  const summary = useServer<EventSummary>(`backtests/${runId}/events/summary`);
+  const total = summary.value?.total ?? result.event_count ?? 0;
+  const [step, setStep] = useState<number | null>(initialEvent ? null : 0);
+  const located = initialEvent ? `${initialEvent.time}:${initialEvent.kind ?? ""}:${initialEvent.order ?? ""}` : "";
+  useEffect(() => {
+    if (!initialEvent) return;
+    let live = true;
+    const query = new URLSearchParams({ time_ms: String(initialEvent.time) });
+    if (initialEvent.kind) query.set("kind", initialEvent.kind);
+    if (initialEvent.order) query.set("order_id", initialEvent.order);
+    api<{ index: number }>(`backtests/${runId}/events/locate?${query}`)
+      .then(found => { if (live) setStep(found.index); }).catch(() => { if (live) setStep(0); });
+    return () => { live = false; };
+  }, [runId, located]);
+  const position = Math.max(0, Math.min(step ?? 0, total - 1));
+  const { loaded, error } = useEventWindow(runId, position, total, step !== null && total > 0);
+  const events = useMemo(() => loaded?.events ?? [], [loaded]);
+  const offset = loaded?.offset ?? 0;
+  // While a new window loads, keep showing the nearest loaded event rather than an empty frame.
+  const shown = events.length ? Math.min(Math.max(position, offset), offset + events.length - 1) : -1;
+  const local = shown - offset;
+  const settled = shown === position;
+  const active: LoggedEvent | undefined = local >= 0 ? events[local] : undefined;
+  const visible = useMemo(() => local >= 0 ? events.slice(0, local + 1) : [], [events, local]);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [symbol, setSymbol] = useState("");
-  const symbols = [...new Set(events.flatMap(event => event.symbol ? [event.symbol] : []))];
+  const symbols = summary.value?.symbols ?? run.config.symbols;
   const current = symbols.includes(symbol) ? symbol : symbols[0];
-  const active = events[step];
-  const visible = events.slice(0, step + 1);
-  const quoteIndex = visible.findLastIndex(event => event.symbol === current && event.kind === "quote");
-  const quote = visible[quoteIndex];
-  const used = visible.slice(quoteIndex + 1).filter(event => event.kind === "fill" && event.symbol === current);
+  const quoteLocal = visible.findLastIndex(event => event.symbol === current && event.kind === "quote");
+  // The latest quote can precede the loaded window; then the server reconstructs the book at this event.
+  const needFrame = active !== undefined && quoteLocal < 0 && offset > 0;
+  const frame = useServer<{ quote: LoggedEvent | null }>(needFrame ? `backtests/${runId}/frame?index=${shown}&symbol=${current}` : null);
+  const quote = quoteLocal >= 0 ? visible[quoteLocal] : needFrame && frame.fresh ? frame.value?.quote ?? undefined : undefined;
+  const used = quoteLocal >= 0 ? visible.slice(quoteLocal + 1).filter(event => event.kind === "fill" && event.symbol === current) : [];
   const available = (side: "bid" | "ask") => Math.max(0, (quote?.[`${side}_size`] ?? 0) -
     used.filter(event => event.side === (side === "ask" ? "buy" : "sell"))
       .reduce((sum, event) => sum + (event.quantity ?? 0), 0));
+  const nextLoaded = Boolean(loaded) && position + 1 < offset + events.length;
   useEffect(() => {
-    if (!playing) return;
-    if (step >= events.length - 1) return;
-    const timer = window.setTimeout(() => setStep(step + 1), 500 / speed);
+    if (!playing || !settled || position >= total - 1 || !nextLoaded) return;
+    const timer = window.setTimeout(() => setStep(position + 1), 500 / speed);
     return () => window.clearTimeout(timer);
-  }, [playing, speed, events.length, step]);
+  }, [playing, speed, total, position, settled, nextLoaded]);
   const [marketTab, setMarketTab] = useState("Depth");
   const [ticketOpen, setTicketOpen] = useState(false);
   const [limit, setLimit] = useState<number>();
@@ -187,49 +209,52 @@ export function ReplayView({ result, initialEvent, runId, exchangeOnly = false }
   const askSize = available("ask");
   const spread = bid !== undefined && ask !== undefined ? ask - bid : undefined;
   const maxDepth = Math.max(1, bidSize, askSize);
-  const submitted = new Set(visible.filter(event => event.kind === "decision").map(event => event.order_id));
-  const ended = new Set(visible.filter(event => ["arrival", "cancelled", "expired"].includes(event.kind)).map(event => event.order_id));
-  const arrived = result.orders.filter(order => submitted.has(order.id) && !ended.has(order.id) &&
-    !order.reason && !order.history.some(([time, state]) =>
-      time < active.time_ms && ["expired", "cancelled"].includes(state)));
+  const now = active?.time_ms ?? -1;
+  // Orders sent but not yet arrived at the venue, from each order's recorded state history.
+  const arrived = result.orders.filter(order => order.history.filter(([time]) => time <= now).at(-1)?.[1] === "in_transit");
   const instrumentTicks = useMemo(() => events.filter(event => event.symbol === current &&
     ["trade", "quote"].includes(event.kind)), [events, current]);
-  const tickCursor = instrumentTicks.findLastIndex(event => event.time_ms < (active?.time_ms ?? -1))
-    + visible.filter(event => event.symbol === current && ["trade", "quote"].includes(event.kind) && event.time_ms === active?.time_ms).length;
-  const price = useMemo(() => events.slice(0, step + 1).flatMap(event => {
+  const tickCursor = instrumentTicks.findLastIndex(event => event.time_ms < now)
+    + visible.filter(event => event.symbol === current && ["trade", "quote"].includes(event.kind) && event.time_ms === now).length;
+  const price = useMemo(() => visible.flatMap(event => {
     if (!["quote", "bar", "trade"].includes(event.kind)) return [];
     if (event.symbol !== current) return [];
     const cents = event.kind === "quote" && event.ask !== undefined && event.bid !== undefined
       ? (event.ask + event.bid) / 2 : event.close;
     return cents ? [{ time_ms: event.time_ms, value: cents / 100 }] : [];
-  }), [events, current, step]);
-  const filledByOrder = new Map<string, number>();
-  for (const event of visible) if (event.kind === "fill" && event.order_id)
-    filledByOrder.set(event.order_id, (filledByOrder.get(event.order_id) ?? 0) + (event.quantity ?? 0));
+  }), [visible, current]);
   const ordersById = new Map(result.orders.map(order => [order.id, order]));
-  const recent = visible.map((event, position) => ({ event, position }))
-    .filter(({ event }) => exchangeOnly ? event.kind === "fill" :
-      eventFilter === "All events" || event.kind === eventFilter).slice(-24).reverse();
+  const filledBy = (orderId: string) => (ordersById.get(orderId)?.fills ?? [])
+    .filter(fill => fill.time_ms <= now).reduce((sum, fill) => sum + fill.quantity, 0);
+  const kindFilter = exchangeOnly ? "fill" : eventFilter === "All events" ? null : eventFilter;
+  const filtered = useServer<EventPage>(kindFilter && shown >= 0 ?
+    eventsPath(runId, { kinds: kindFilter, until: shown, latest: true, limit: 24 }) : null, 120);
+  const recent = kindFilter ? [...(filtered.value?.events ?? [])].reverse() : visible.slice(-24).reverse();
   const trades = visible.filter(event => event.kind === "trade" && event.symbol === current).slice(-24).reverse();
+  const seek = (index: number) => { setPlaying(false); setStep(index); };
+  if (!loaded) return <section className="transport-panel"><p role={error || summary.error ? "alert" : "status"}>
+    {error || summary.error || "Loading replay events…"}</p></section>;
   return <>
     <section className="transport-panel">
       <div className="toolbar replay-transport">
-        <button className="primary" onClick={() => setPlaying(true)} disabled={playing || step >= events.length - 1}>▶ Play</button>
+        <button className="primary" onClick={() => setPlaying(true)} disabled={playing || position >= total - 1}>▶ Play</button>
         <button aria-label="Pause" onClick={() => setPlaying(false)} disabled={!playing}>Ⅱ</button>
-        <button aria-label="Reset" onClick={() => { setPlaying(false); setStep(0); }}>↺</button>
-        {!exchangeOnly && <button disabled={!step} onClick={() => { setPlaying(false); setStep(step - 1); }}>Previous</button>}
-        <button disabled={step >= events.length - 1} onClick={() => { setPlaying(false); setStep(step + 1); }}>Step</button>
+        <button aria-label="Reset" onClick={() => seek(0)}>↺</button>
+        {!exchangeOnly && <button disabled={!position} onClick={() => seek(position - 1)}>Previous</button>}
+        <button disabled={position >= total - 1} onClick={() => seek(position + 1)}>Step</button>
         <label>Speed<select value={speed} onChange={e => setSpeed(Number(e.target.value))}>
           {[1, 2, 4, 8].map(value => <option key={value} value={value}>{value}×</option>)}</select></label>
         <span className="sim-label">Sim time</span><output>{active ? timestamp(active.time_ms) : "No events"}</output>
         {exchangeOnly && marketTab !== "Price" && <TickClock tickIndex={tickCursor + 1} time={instrumentTicks[tickCursor]?.time_ms} />}
-        {!exchangeOnly && <span className="event-count">{events.length ? step + 1 : 0} / {events.length} events</span>}
+        {!exchangeOnly && <span className="event-count">{total ? (position + 1).toLocaleString() : 0} / {total.toLocaleString()} events
+          {!settled && " · loading"}</span>}
       </div>
-      <input className="seek" aria-label="Replay timeline" type="range" min="0" max={Math.max(0, events.length - 1)} value={step}
-        onChange={e => { setPlaying(false); setStep(Number(e.target.value)); }} />
+      <input className="seek" aria-label="Replay timeline" type="range" min="0" max={Math.max(0, total - 1)} value={position}
+        onChange={e => seek(Number(e.target.value))} />
+      {error && <p role="alert">{error}</p>}
     </section>
     {!exchangeOnly && <section className="replay-chart"><div className="panel-head"><h2>{current} market price</h2>
-      <span aria-label="Visible market observations">{price.length.toLocaleString()} observations</span></div>
+      <span aria-label="Visible market observations">{price.length.toLocaleString()} observations in view</span></div>
       <TickChart key={current} ticks={instrumentTicks} cursor={tickCursor} title={current + " replay market price"} height={310} animate={playing} /></section>}
     <div className="execution-grid">
       <div className="execution-column">
@@ -242,12 +267,12 @@ export function ReplayView({ result, initialEvent, runId, exchangeOnly = false }
             <table className="price-ladder" aria-label="Bid and ask price ladder">
               <thead><tr><th scope="col" aria-label="Bid liquidity">Bid Size</th><th scope="col">Bid Price</th>
                 <th scope="col">Ask Price</th><th scope="col" aria-label="Ask liquidity">Ask Size</th></tr></thead>
-              <tbody><tr key={quoteIndex} className="book-ripple" style={{ "--bid-heat": bidSize / maxDepth, "--ask-heat": askSize / maxDepth } as React.CSSProperties}><td>{bidSize}</td><td>{cash(bid)}</td><td>{cash(ask)}</td><td>{askSize}</td></tr></tbody>
+              <tbody><tr key={quote?.index} className="book-ripple" style={{ "--bid-heat": bidSize / maxDepth, "--ask-heat": askSize / maxDepth } as React.CSSProperties}><td>{bidSize}</td><td>{cash(bid)}</td><td>{cash(ask)}</td><td>{askSize}</td></tr></tbody>
             </table>
             <dl className="book-summary"><div><dt>Best Bid</dt><dd>{cash(bid)}</dd></div>
               <div><dt>Best Ask</dt><dd>{cash(ask)}</dd></div>
               <div><dt>Spread</dt><dd>{cash(spread!)} <small>({Math.round(spread! * 20_000 / (bid + ask))} bps)</small></dd></div></dl>
-          </> : <p>No quote for this instrument at the selected event.</p>}
+          </> : <p>{needFrame && !frame.fresh ? "Loading top of book…" : "No quote for this instrument at the selected event."}</p>}
         </section>
         <section className="pending-panel"><div className="panel-head"><h2>Pending Arrivals</h2></div>
           {arrived.length ? <ul>{arrived.map(order => <li key={order.id}>{order.id} · {order.quantity} shares</li>)}</ul> :
@@ -267,10 +292,10 @@ export function ReplayView({ result, initialEvent, runId, exchangeOnly = false }
           {marketTab === "Price" && <>
             <TickChart key={current} ticks={instrumentTicks} cursor={tickCursor} title={current + " replay market price"} height={200} animate={playing}
               ticket={ticketOpen ? { limit, setLimit } : undefined} />
-            {runId && active && <div className="toolbar ticket-toolbar"><button aria-expanded={ticketOpen}
+            {active && <div className="toolbar ticket-toolbar"><button aria-expanded={ticketOpen}
               onClick={() => { setPlaying(false); setTicketOpen(!ticketOpen); }}>{ticketOpen ? "Hide paper ticket" : "Open paper ticket"}</button></div>}
-            {ticketOpen && runId && current && <PaperTicket key={`${runId}:${step}:${current}`}
-              source={{ run_id: runId, event_index: step, symbol: current }} limit={limit} onLimit={setLimit} />}
+            {ticketOpen && active && current && <PaperTicket key={`${runId}:${shown}:${current}`}
+              source={{ run_id: runId, event_index: shown, symbol: current }} limit={limit} onLimit={setLimit} />}
           </>}
           {marketTab === "Trades" && (trades.length ? <EventTable events={trades} /> : <p className="execution-empty">No market trades yet.</p>)}
         </section> : <section className="event-inspector"><div className="panel-head"><h2>Selected Event</h2><span className="badge">{active ? label(active.kind) : "Unavailable"}</span></div>
@@ -280,16 +305,16 @@ export function ReplayView({ result, initialEvent, runId, exchangeOnly = false }
         <section className="execution-history"><div className="panel-head"><h2>{exchangeOnly ? "Recent Fills" : "Event history"}</h2>
           {exchangeOnly ? <small>{active && `Selected event: ${label(active.kind)} · ${active.symbol ?? active.order_id ?? "System"}`}</small> :
             <select aria-label="Filter replay events" value={eventFilter} onChange={e => setEventFilter(e.target.value)}>
-              {["All events", ...new Set(events.map(event => event.kind))].map(kind => <option key={kind} value={kind}>{label(kind)}</option>)}
+              {["All events", ...(summary.value?.kinds ?? [])].map(kind => <option key={kind} value={kind}>{label(kind)}</option>)}
             </select>}
         </div>
         <div className="table-scroll"><table><thead><tr><th>UTC</th><th>Event</th><th>Instrument / Order</th><th>Side</th><th>Qty</th><th>Price</th></tr></thead>
-          <tbody>{recent.map(({ event, position }) => <tr key={position} className={position === step ? "selected-event-row" : undefined}>
-            <td><button className="text-button" onClick={() => { setPlaying(false); setStep(position); }}>{new Date(event.time_ms).toISOString().slice(11, 23)}</button></td>
+          <tbody>{recent.map(event => <tr key={event.index} className={event.index === shown ? "selected-event-row" : undefined}>
+            <td><button className="text-button" onClick={() => seek(event.index)}>{new Date(event.time_ms).toISOString().slice(11, 23)}</button></td>
             <td>{label(event.kind)}</td><td>{event.order_id ?? event.symbol ?? "—"}</td>
             <td><span data-side={event.side}>{event.side ?? "—"}</span></td><td>{event.quantity ?? "—"}
               {event.kind === "fill" && event.order_id && ordersById.has(event.order_id) &&
-                <FillMeter filled={filledByOrder.get(event.order_id) ?? 0} requested={ordersById.get(event.order_id)!.quantity} />}</td>
+                <FillMeter filled={filledBy(event.order_id)} requested={ordersById.get(event.order_id)!.quantity} />}</td>
             <td>{event.price_cents ? cash(event.price_cents) : event.close ? cash(event.close) : "—"}</td>
           </tr>)}</tbody></table></div>
         {!recent.length && <p className="execution-empty">{exchangeOnly ? "No fills at this point in the replay." : "No matching events yet."}</p>}
@@ -305,7 +330,8 @@ export function RiskView({ run, onReplay, stop }: { run: Run; onReplay: (time: n
   const [stopInput, setStopInput] = useState(new Date(point.time_ms).toISOString().slice(0, 23));
   const stopTime = Date.parse(stopInput + "Z");
   const validStop = stopTime >= run.config.start_ms && stopTime <= run.config.end_ms;
-  const violations = result.events.filter(event => event.kind === "risk" || event.kind === "kill_switch");
+  const audit = useServer<EventPage>(eventsPath(run.id, { kinds: "risk,kill_switch", limit: 500 }));
+  const violations = audit.value?.events ?? [];
   const limits = Object.entries(run.config).filter(([key]) => key.startsWith("max_") || ["daily_loss_bps", "drawdown_bps", "stale_ms"].includes(key));
   return <>
     <div className="panel-head"><h2>Risk policies</h2><div className="toolbar">
@@ -327,7 +353,9 @@ export function RiskView({ run, onReplay, stop }: { run: Run; onReplay: (time: n
       </section>;
     })}</div>
     <section><h2>Risk audit</h2><p>Reserved capital {cash(point.reserved_cents)} · Drawdown {percentage(point.drawdown)}</p>
-      {violations.length ? <ul>{violations.map((event, index) => <li key={index}>
+      {audit.error && <p role="alert">{audit.error}</p>}
+      {audit.value && audit.value.total > violations.length && <p>Showing the first {violations.length.toLocaleString()} of {audit.value.total.toLocaleString()} recorded violations.</p>}
+      {!audit.value && !audit.error ? <p>Loading the risk audit…</p> : violations.length ? <ul>{violations.map(event => <li key={event.index}>
         <button className="text-button" onClick={() => onReplay(event.time_ms, event.kind, event.order_id)}>{timestamp(event.time_ms)}</button> {event.order_id} · {event.reason}
       </li>)}</ul> : <p>No recorded violations.</p>}
     </section>

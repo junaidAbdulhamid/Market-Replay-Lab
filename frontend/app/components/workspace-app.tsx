@@ -6,6 +6,7 @@ import { Chart } from "./chart";
 import { MarketExplorer } from "./market";
 import { Analytics, EventTable, FilledOrders, metric, Orders, PortfolioView, ReplayView, RiskView } from "./results";
 import { api, label, type Comparison, type Dataset, type Point, type Run, type RunConfig, type Strategy } from "./types";
+import { eventsPath, useServer, type EventPage } from "./run-events";
 
 import { OptimizationView } from "./optimization";
 import { researchRoutes } from "./research-session";
@@ -38,8 +39,8 @@ function StrategyStudio({ catalog, selected, select, configure, values, openBack
   const issue = strategyIssue(strategy, values);
   const matching = runs.filter(item => item.status === "completed" && item.config.strategy === selected);
   const selectedRun = run && matching.some(item => item.id === run.id) ? run : null;
-  const logs = selectedRun ? selectedRun.result?.events.filter(event =>
-    event.kind === "decision" || event.kind === "risk").slice(-30) : undefined;
+  const recorded = useServer<EventPage>(selectedRun ? eventsPath(selectedRun.id, { kinds: "decision,risk", latest: true, limit: 30 }) : null);
+  const logs = selectedRun && recorded.fresh ? recorded.value?.events : undefined;
   return <><h1>Strategy Studio</h1><div className="studio">
     <section><h2>Strategies</h2>{catalog.map(item => <button key={item.id} className="watch" aria-pressed={item.id === selected}
       onClick={() => select(item.id)}>{item.name}</button>)}</section>
@@ -59,7 +60,8 @@ function StrategyStudio({ catalog, selected, select, configure, values, openBack
       <option value="">Select completed run</option>
       {matching.map(item => <option key={item.id} value={item.id}>{item.id.slice(0, 12)} · v{item.config.strategy_version}</option>)}
     </select></label></div>
-    {logs?.length ? <EventTable events={logs} /> : <p>{selectedRun ? "This run recorded no decisions or risk events." :
+    {recorded.error && <p role="alert">{recorded.error}</p>}
+    {logs?.length ? <EventTable events={logs} /> : <p>{selectedRun ? (logs ? "This run recorded no decisions or risk events." : "Loading strategy logs…") :
       "Select a completed run of this strategy to inspect recorded decisions and risk events."}</p>}
   </section></>;
 }
@@ -73,6 +75,18 @@ function BacktestForm({ datasets, strategy, parameters, submit }: {
   const [symbols, setSymbols] = useState<string[] | null>(null);
   const [pending, setPending] = useState(false);
   const selected = symbols ?? dataset?.symbols ?? [];
+  // The run window is known before submission, so its event count and the per-run limit are shown up front.
+  const [range, setRange] = useState<{ dataset: string; start: string; end: string } | null>(null);
+  const bounds = dataset && range?.dataset === dataset.id ? range : dataset ? {
+    dataset: dataset.id, start: new Date(dataset.start_ms).toISOString().slice(0, 16), end: new Date(dataset.end_ms).toISOString().slice(0, 16),
+  } : null;
+  const windowStart = bounds && dataset ? Math.max(dataset.start_ms, new Date(bounds.start + "Z").getTime()) : NaN;
+  const windowEnd = bounds && dataset ? Math.min(dataset.end_ms, new Date(bounds.end + "Z").getTime() + 59_999) : NaN;
+  const validWindow = Number.isFinite(windowStart) && Number.isFinite(windowEnd) && windowStart <= windowEnd;
+  const size = useServer<{ events: number; limit: number }>(dataset && selected.length && validWindow ?
+    `datasets/${dataset.id}/count?symbols=${encodeURIComponent(selected.join(","))}&start=${windowStart}&end=${windowEnd}` : null, 250);
+  const tooLarge = Boolean(size.fresh && size.value && size.value.events > size.value.limit);
+  const empty = Boolean(size.fresh && size.value && size.value.events === 0);
   const fields = [
     ["Capital (cents)", "capital_cents", 10_000_000], ["Latency (ms)", "latency_ms", 0],
     ["Fee per share (cents)", "fee_cents", 0], ["Slippage per share (cents)", "slippage_cents", 0],
@@ -86,10 +100,9 @@ function BacktestForm({ datasets, strategy, parameters, submit }: {
     if (!dataset || !strategy || strategyIssue(strategy, parameters)) return;
     const form = new FormData(event.currentTarget);
     const values = Object.fromEntries(fields.map(([, name]) => [name, Number(form.get(name))]));
-    const from = String(form.get("start"));
-    const to = String(form.get("end"));
-    const start = Math.max(dataset.start_ms, new Date(from + "Z").getTime());
-    const end = Math.min(dataset.end_ms, new Date(to + "Z").getTime() + 59_999);
+    const start = windowStart;
+    const end = windowEnd;
+    if (!validWindow || tooLarge || empty) return;
     setPending(true);
     try {
       await submit({ ...parameters, ...values, strategy: strategy.id, strategy_version: strategy.version, dataset_id: dataset.id,
@@ -108,15 +121,26 @@ function BacktestForm({ datasets, strategy, parameters, submit }: {
         <input type="checkbox" checked={selected.includes(symbol)} onChange={e =>
           setSymbols(e.target.checked ? [...selected, symbol] : selected.filter(item => item !== symbol))} />{symbol}
       </label>)}</fieldset>
-      <label>Start UTC<input type="datetime-local" name="start" required defaultValue={new Date(dataset.start_ms).toISOString().slice(0, 16)} /></label>
-      <label>End UTC<input type="datetime-local" name="end" required defaultValue={new Date(dataset.end_ms).toISOString().slice(0, 16)} /></label>
+      <label>Start UTC<input type="datetime-local" name="start" required value={bounds!.start}
+        onChange={e => setRange({ ...bounds!, start: e.target.value })} /></label>
+      <label>End UTC<input type="datetime-local" name="end" required value={bounds!.end}
+        onChange={e => setRange({ ...bounds!, end: e.target.value })} /></label>
+      <p className="window-size" role={tooLarge || empty || !validWindow ? "alert" : "status"}>{
+        !validWindow ? "End must be at or after start." :
+          !selected.length ? "Select at least one instrument." :
+            size.error ? size.error :
+              !size.value ? "Counting market events…" :
+                `${size.value.events.toLocaleString()} market events in this window · limit ${size.value.limit.toLocaleString()} per run` +
+                (tooLarge ? ". Shorten the window or select fewer instruments." : empty ? ". Choose a window that contains market data." :
+                  size.value.events > 100_000 ? ". Large windows replay in batches; expect a longer run." : "")}{validWindow && selected.length && !size.fresh && size.value ? " (updating)" : ""}</p>
       <label>Benchmark<select name="benchmark"><option value="">None</option>{selected.map(symbol => <option key={symbol}>{symbol}</option>)}</select></label>
       {fields.slice(0, 4).map(([title, name, value]) => <label key={name}>{title}<input name={name} type="number" min={name === "capital_cents" ? 1 : 0} defaultValue={value} required /></label>)}
       <details><summary>Risk limits</summary><div className="field-stack">
         {fields.slice(4).map(([title, name, value]) => <label key={name}>{title}<input name={name} type="number" min={1} defaultValue={value} required /></label>)}
       </div></details>
       <p>{strategy?.name ?? "Select a strategy"} · {parameters.quantity} shares</p>
-      <button className="primary" disabled={pending || !selected.length || Boolean(strategyIssue(strategy, parameters))}>Run backtest</button>
+      <button className="primary" disabled={pending || !selected.length || !validWindow || tooLarge || empty ||
+        Boolean(strategyIssue(strategy, parameters))}>Run backtest</button>
     </form> : <p>Import a historical dataset in <a href="/market-data">Market Data</a> before running a backtest.</p>}
   </section>;
 }
@@ -141,8 +165,13 @@ function ComparisonView({ runs, rerun }: { runs: Run[]; rerun: (config: RunConfi
     { name: "Run A", points: data.a.result!.curve, value: (point: Point) => point.equity_cents / 100 },
     { name: "Run B", points: data.b.result!.curve, value: (point: Point) => point.equity_cents / 100 },
   ] : [], [data]);
-  const times = useMemo(() => data ? [...new Set([...data.a.result!.events, ...data.b.result!.events]
-    .map(event => event.time_ms))].sort((first, second) => first - second) : [], [data]);
+  // The timeline steps through the times at which either run recorded equity; each side then shows its
+  // last events at or before that time, read from the run's event log.
+  const times = useMemo(() => data ? [...new Set([...data.a.result!.curve, ...data.b.result!.curve]
+    .map(point => point.time_ms))].sort((first, second) => first - second) : [], [data]);
+  const at = times[Math.min(cursor, times.length - 1)];
+  const timelineA = useServer<EventPage>(data && at !== undefined ? eventsPath(data.a.id, { before_ms: at, latest: true, limit: 12 }) : null, 80);
+  const timelineB = useServer<EventPage>(data && at !== undefined ? eventsPath(data.b.id, { before_ms: at, latest: true, limit: 12 }) : null, 80);
 
   async function load() {
     setLoading(true);
@@ -204,8 +233,8 @@ function ComparisonView({ runs, rerun }: { runs: Run[]; rerun: (config: RunConfi
         <input className="seek" type="range" aria-label="Comparison timeline" value={cursor} min={0} max={times.length - 1}
           onChange={event => setCursor(Number(event.target.value))} />
         <div className="split">
-          <div><h3>Run A timeline</h3><EventTable events={data.a.result!.events.filter(event => event.time_ms <= times[cursor]).slice(-12)} /></div>
-          <div><h3>Run B timeline</h3><EventTable events={data.b.result!.events.filter(event => event.time_ms <= times[cursor]).slice(-12)} /></div>
+          <div><h3>Run A timeline</h3><EventTable events={timelineA.value?.events ?? []} /></div>
+          <div><h3>Run B timeline</h3><EventTable events={timelineB.value?.events ?? []} /></div>
         </div>
       </section>
       <section><h2>Changed settings and metrics</h2><div className="table-scroll"><table><thead><tr><th>Field</th><th>Run A</th><th>Run B</th></tr></thead>
@@ -394,7 +423,7 @@ export default function WorkspaceApp({ initialWorkspace = "Market Data" }: { ini
         {current?.result && view === "Risk Center" && <RiskView key={current.id} run={current} onReplay={jump}
           stop={time => submit({ ...current.config, stop_at_ms: time })} />}
         {current?.result && (view === "Replay" || view === "Exchange") && <ReplayView key={current.id + view + JSON.stringify(startReplay)}
-          initialEvent={startReplay} result={current.result} runId={current.id} exchangeOnly={view === "Exchange"} />}
+          initialEvent={startReplay} run={current} exchangeOnly={view === "Exchange"} />}
       </>}
     </main>
   </div></div>;

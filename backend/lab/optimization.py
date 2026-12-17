@@ -86,7 +86,7 @@ def evaluate(base: dict, params: dict, events: list[dict], ranges: list[list[int
                     buffer.append(event)
         warmup = sorted((bar for rows in trailing.values() for bar in rows),
                         key=lambda bar: (bar["time_ms"], bar["sequence"]))
-        metrics = run(config, selected, lambda _: None, warmup=warmup)["metrics"]
+        metrics = run(config, selected, lambda _: None, warmup=warmup, sink=lambda _: None)["metrics"]
         score = metrics["total_return"]
         if objective == "return_minus_drawdown":
             score -= metrics["max_drawdown"]

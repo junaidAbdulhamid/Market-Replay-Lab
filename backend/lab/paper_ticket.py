@@ -4,14 +4,14 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-from . import data, jobs
+from . import data, jobs, run_log
 from .exchange import Exchange, Quote
 
 
 class PaperTicket(BaseModel):
     symbol: str
     run_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
-    event_index: int | None = Field(default=None, ge=0, le=1_000_000)
+    event_index: int | None = Field(default=None, ge=0, le=100_000_000)
     dataset_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     start_ms: int | None = Field(default=None, ge=0)
     end_ms: int | None = Field(default=None, ge=0)
@@ -35,21 +35,16 @@ def evaluate(ticket: PaperTicket, user) -> dict:
     fee = slippage = 0
     if ticket.run_id is not None:
         row = jobs.read(ticket.run_id, user)
-        if row["status"] != "completed" or ticket.event_index >= len(row["result"]["events"]):
+        if row["status"] != "completed" or not run_log.exists(ticket.run_id) or \
+                ticket.event_index >= row["result"].get("event_count", 0):
             raise ValueError("Select a frame in a completed replay")
-        events = row["result"]["events"][:ticket.event_index + 1]
-        index = next((index for index in range(len(events) - 1, -1, -1)
-                      if events[index]["kind"] == "quote" and events[index].get("symbol") == ticket.symbol), None)
-        if index is None:
+        frame = run_log.frame(ticket.run_id, ticket.event_index, ticket.symbol)
+        quote = frame["quote"]
+        if quote is None:
             raise ValueError("No quote available at this replay frame")
-        quote = dict(events[index])
-        time = events[-1]["time_ms"]
+        time = frame["event"]["time_ms"]
         if time - quote["time_ms"] > row["config"].get("stale_ms", 120_000):
             raise ValueError("Recorded quote is stale at this replay frame")
-        for event in events[index + 1:]:
-            if event["kind"] == "fill" and event.get("symbol") == ticket.symbol:
-                key = "ask_size" if event.get("side") == "buy" else "bid_size"
-                quote[key] = max(0, quote[key] - event["quantity"])
         fee = row["config"].get("fee_cents", 0)
         slippage = row["config"].get("slippage_cents", 0)
     else:

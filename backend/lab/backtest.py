@@ -1,6 +1,7 @@
 """Historical event replay through the shared strategy, risk, exchange, and ledger."""
 
 from dataclasses import asdict
+from typing import Callable, Iterable
 
 from .analytics import summarize
 from .config import BacktestConfig
@@ -12,9 +13,23 @@ from .risk import Limits, RiskGate
 from .strategies import Strategy, StrategyContext
 
 
-def run(config: BacktestConfig, events: list[dict], progress, *, warmup: list[dict] | None = None) -> dict:
-    if not events or len(events) > 100_000:
-        raise ValueError("A run requires between 1 and 100,000 market events")
+MAX_CURVE_POINTS = 20_000
+
+
+def run(config: BacktestConfig, events: Iterable[dict], progress, *, warmup: list[dict] | None = None,
+        total: int | None = None, sink: Callable[[dict], None] | None = None) -> dict:
+    """Replay time-ordered market events through strategy, risk, exchange, and ledger.
+
+    events may be a list or a lazy iterator (pass total for progress reporting). With a sink, the
+    event log is streamed to it and omitted from the returned result; otherwise it is returned.
+    The equity curve keeps at most one point per bucket of (end - start) / MAX_CURVE_POINTS ms,
+    retaining the last snapshot and the deepest drawdown in each bucket; buckets never span a UTC day.
+    """
+    if total is None and hasattr(events, "__len__"):
+        total = len(events)
+    if total == 0:
+        raise ValueError("No market events in the run interval")
+    bucket_ms = max(1, -(-(config.end_ms - config.start_ms) // MAX_CURVE_POINTS))
     clock = Replay()
     book = OrderBook(clock, Exchange(config.fee_cents, config.slippage_cents))
     portfolio = Portfolio(config.capital_cents)
@@ -28,9 +43,8 @@ def run(config: BacktestConfig, events: list[dict], progress, *, warmup: list[di
     # The strategy starts the scored interval flat. Its first eligible bar can
     # enter an already established trend, as in a regular standalone backtest.
     strategy.prior.clear()
-    for event in events:
-        clock.schedule(event["time_ms"], Priority.MARKET if event["kind"] == "quote" else Priority.CONTROL,
-                       "market", event)
+    clock.feed(events, lambda event: (event["time_ms"], Priority.MARKET if event["kind"] == "quote" else Priority.CONTROL,
+                                      "market"))
     clock.schedule(config.end_ms, Priority.FINAL, "finish", None)
     revised = config.engine_version == "2"
     if config.stop_at_ms is not None:
@@ -39,7 +53,8 @@ def run(config: BacktestConfig, events: list[dict], progress, *, warmup: list[di
     marks = {}
     quotes_at = {}
     curve = []
-    history = []
+    history: list[dict] = []
+    record_event = sink or history.append
     records = {}
     peak = day_open = config.capital_cents
     day = None
@@ -56,7 +71,7 @@ def run(config: BacktestConfig, events: list[dict], progress, *, warmup: list[di
         if record["status"] != order.status.value:
             strategy.on_order_update(order)
             if revised and order.status in (Status.CANCELLED, Status.EXPIRED) and not order.fills:
-                history.append({"time_ms": clock.time, "kind": order.status.value, "symbol": order.intent.symbol,
+                record_event({"time_ms": clock.time, "kind": order.status.value, "symbol": order.intent.symbol,
                                 "order_id": key, "quantity": order.remaining})
         for fill in order.fills[old_count:]:
             quote = book.exchange.quotes[order.intent.symbol]
@@ -65,7 +80,7 @@ def run(config: BacktestConfig, events: list[dict], progress, *, warmup: list[di
                                       "latency_ms": fill.time_ms - record["submitted_ms"],
                                       "slippage_cents": config.slippage_cents * fill.quantity}
             record["fills"].append(details)
-            history.append({"time_ms": clock.time, "kind": "fill", **details})
+            record_event({"time_ms": clock.time, "kind": "fill", **details})
             strategy.on_fill(fill)
         if order.intent.side == "sell" and len(order.fills) > old_count:
             record["realized_cents"] = (record["realized_cents"] or 0) + portfolio.realized_cents - before
@@ -75,7 +90,7 @@ def run(config: BacktestConfig, events: list[dict], progress, *, warmup: list[di
 
     def stop(reason: str) -> None:
         gate.stop()
-        history.append({"kind": "kill_switch", "time_ms": clock.time, "reason": reason})
+        record_event({"kind": "kill_switch", "time_ms": clock.time, "reason": reason})
         for order in book.orders.values():
             audit(order)
 
@@ -99,11 +114,11 @@ def run(config: BacktestConfig, events: list[dict], progress, *, warmup: list[di
             order = book.orders[event.data]
             if order.status != Status.IN_TRANSIT:
                 continue
-            history.append({"kind": "arrival", "time_ms": now, "order_id": event.data})
+            record_event({"kind": "arrival", "time_ms": now, "order_id": event.data})
             last_quote = quotes_at.get(order.intent.symbol)
             if last_quote is None or now - last_quote > config.stale_ms:
                 book.close(event.data)
-                history.append({"kind": "risk", "time_ms": now, "order_id": event.data, "reason": "Stale quote at arrival"})
+                record_event({"kind": "risk", "time_ms": now, "order_id": event.data, "reason": "Stale quote at arrival"})
             else:
                 book.arrive(event.data)
             audit(order)
@@ -113,7 +128,7 @@ def run(config: BacktestConfig, events: list[dict], progress, *, warmup: list[di
             market = event.data
             symbol = market["symbol"]
             processed += 1
-            history.append({"kind": market["kind"], "time_ms": now, "symbol": symbol,
+            record_event({"kind": market["kind"], "time_ms": now, "symbol": symbol,
                             **{key: market[key] for key in ("bid", "ask", "bid_size", "ask_size", "close")},
                             **({"size": market["size"]} if market["kind"] == "trade" and "size" in market else {})})
             if market["kind"] == "quote":
@@ -152,7 +167,7 @@ def run(config: BacktestConfig, events: list[dict], progress, *, warmup: list[di
                                      "limit_cents": limit, "status": "rejected", "fills": [],
                                      "history": [(now, "created"), (now, "risk_pending"), (now, "rejected")],
                                      "realized_cents": None, "submitted_ms": now, "had_partial": False}
-                history.append({"kind": "decision", "time_ms": now, "order_id": order_id,
+                record_event({"kind": "decision", "time_ms": now, "order_id": order_id,
                                 "symbol": symbol, "side": side, "quantity": shares})
                 order = None if reason else gate.submit(Intent(order_id, symbol, side, shares, limit, "ioc"),
                                                        config.latency_ms)
@@ -161,9 +176,9 @@ def run(config: BacktestConfig, events: list[dict], progress, *, warmup: list[di
                 else:
                     reason = reason or gate.rejections[-1][2]
                     records[order_id]["reason"] = reason
-                    history.append({"kind": "risk", "time_ms": now, "order_id": order_id, "reason": reason})
-            if processed % 100 == 0:
-                progress(processed * 100 // len(events))
+                    record_event({"kind": "risk", "time_ms": now, "order_id": order_id, "reason": reason})
+            if processed % 1000 == 0 and total:
+                progress(min(99, processed * 100 // total))
 
         if marks:
             snapshot = portfolio.snapshot(marks)
@@ -178,7 +193,9 @@ def run(config: BacktestConfig, events: list[dict], progress, *, warmup: list[di
                      "benchmark_return": marks[config.benchmark] / benchmark_open - 1 if benchmark_open else None}
             for key in peak_observed:
                 peak_observed[key] = max(peak_observed[key], point[key])
-            if curve and curve[-1]["time_ms"] == now:
+            # Points merge only within one bucket and one UTC day, so daily and monthly closes stay exact.
+            if curve and curve[-1]["time_ms"] // bucket_ms == now // bucket_ms and \
+                    curve[-1]["time_ms"] // 86_400_000 == now // 86_400_000:
                 point["drawdown"] = max(curve[-1]["drawdown"], point["drawdown"])
                 curve[-1] = point
             else:
@@ -203,7 +220,10 @@ def run(config: BacktestConfig, events: list[dict], progress, *, warmup: list[di
         "drawdown_bps": round(max(point["drawdown"] for point in curve) * 10_000),
         "stale_ms": peak_observed["quote_age_ms"],
     }
-    return {"orders": orders, "events": history, "curve": curve, "risk": risk,
-            "positions": {symbol: asdict(position) | {"mark_cents": marks[symbol]}
-                          for symbol, position in portfolio.positions.items()},
-            "metrics": summarize(curve, orders, config.capital_cents, turnover)}
+    result = {"orders": orders, "curve": curve, "risk": risk, "market_events": processed,
+              "positions": {symbol: asdict(position) | {"mark_cents": marks[symbol]}
+                            for symbol, position in portfolio.positions.items()},
+              "metrics": summarize(curve, orders, config.capital_cents, turnover)}
+    if sink is None:
+        result["events"] = history
+    return result

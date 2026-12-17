@@ -1,15 +1,19 @@
+import os
 import unittest
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from lab.analytics import summarize
 from lab.comparison import compare
 from lab.config import BacktestConfig
 from lab.backtest import run
+from lab import run_log
 from test_backtest import events
 
 
 class CrossWorkspaceTests(unittest.TestCase):
     def test_first_divergence_uses_numeric_sequence_and_evidence_order(self):
-        def side(status):
+        def side(run_id, status):
             orders = [{"id": f"SIM:{sequence}", "submitted_ms": 100, "symbol": "SIM", "quantity": 1,
                        "side": "buy", "status": status} for sequence in (2, 10)]
             history = [{"kind": "quote", "time_ms": 90, "symbol": "SIM", "ask": 1000},
@@ -17,9 +21,11 @@ class CrossWorkspaceTests(unittest.TestCase):
                        {"kind": "decision", "time_ms": 100, "order_id": "SIM:10"},
                        {"kind": "quote", "time_ms": 115, "symbol": "SIM", "ask": 1005},
                        {"kind": "arrival", "time_ms": 120, "order_id": "SIM:2"}]
-            return {"config": {"dataset_id": "same"}, "result": {"orders": orders, "events": history, "metrics": {}}}
+            run_log.write(run_id, history)
+            return {"id": run_id, "config": {"dataset_id": "same"}, "result": {"orders": orders, "metrics": {}}}
 
-        diff = compare(side("filled"), side("cancelled"))
+        with TemporaryDirectory() as folder, patch.dict(os.environ, {"MARKET_REPLAY_RUNS": folder}):
+            diff = compare(side("a" * 64, "filled"), side("b" * 64, "cancelled"))
         self.assertEqual(diff["first_order"]["id"], "SIM:2")
         self.assertEqual([event["time_ms"] for event in diff["first_order"]["evidence_a"]], [90, 100, 115, 120])
 

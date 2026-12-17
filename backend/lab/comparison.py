@@ -1,5 +1,7 @@
 """Align reproducible runs by their stable market-event and order identifiers."""
 
+from . import run_log
+
 
 def compare(a: dict, b: dict) -> dict:
     left = a["result"]
@@ -9,11 +11,7 @@ def compare(a: dict, b: dict) -> dict:
     a_orders = {order["id"]: order for order in left["orders"]}
     b_orders = {order["id"]: order for order in right["orders"]}
 
-    def decision_positions(result):
-        return {event["order_id"]: position for position, event in enumerate(result["events"])
-                if event["kind"] == "decision" and "order_id" in event}
-
-    positions = decision_positions(left), decision_positions(right)
+    positions = run_log.decision_positions(a["id"]), run_log.decision_positions(b["id"])
 
     def by_time(order_id):
         submitted = min(order["submitted_ms"] for order in (a_orders.get(order_id), b_orders.get(order_id)) if order)
@@ -35,26 +33,10 @@ def compare(a: dict, b: dict) -> dict:
         ):
             decision = {"id": order_id, "a": first, "b": second}
         if order_difference is None:
-            def evidence(result, order):
-                if not order:
-                    return []
-                event_list = result["events"]
-                order_indices = [index for index, event in enumerate(event_list) if event.get("order_id") == order_id]
-                if not order_indices:
-                    return []
-                relevant = set(order_indices)
-                quote_index = None
-                last_order_index = order_indices[-1]
-                for index, event in enumerate(event_list):
-                    if index > last_order_index:
-                        break
-                    if event["kind"] == "quote" and event.get("symbol") == order["symbol"]:
-                        quote_index = index
-                    if index in relevant and quote_index is not None:
-                        relevant.add(quote_index)
-                return [event_list[index] for index in sorted(relevant)]
+            def evidence(run, order):
+                return run_log.evidence(run["id"], order_id, order["symbol"]) if order else []
             order_difference = {"id": order_id, "a": first, "b": second,
-                                "evidence_a": evidence(left, first), "evidence_b": evidence(right, second)}
+                                "evidence_a": evidence(a, first), "evidence_b": evidence(b, second)}
     return {
         "alignment": "dataset event sequence" if shared_dataset else "different dataset versions",
         "config_changes": {key: {"a": a["config"].get(key), "b": b["config"].get(key)}

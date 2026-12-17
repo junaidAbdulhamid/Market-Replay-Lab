@@ -189,6 +189,29 @@ def query(version: str, symbols: list[str], start: int, end: int, limit: int = 1
         return [dict(zip(fields, row)) for row in cursor.fetchall()]
 
 
+_WINDOW = "SELECT * FROM read_parquet(?) WHERE symbol = ANY(?) AND time_ms BETWEEN ? AND ?"
+
+
+def count_events(version: str, symbols: list[str], start: int, end: int) -> int:
+    """Number of market events a backtest over this window would replay."""
+    metadata = dataset(version)
+    with duckdb.connect() as analytics:
+        return analytics.execute(f"SELECT count(*) FROM ({_WINDOW})",
+                                 [str(ROOT / (metadata["id"] + ".parquet")), symbols, start, end]).fetchone()[0]
+
+
+def iter_events(version: str, symbols: list[str], start: int, end: int, batch: int = 50_000):
+    """Yield the window's market events in replay order, reading the Parquet file in bounded batches."""
+    metadata = dataset(version)
+    with duckdb.connect() as analytics:
+        cursor = analytics.execute(_WINDOW + " ORDER BY time_ms, sequence",
+                                   [str(ROOT / (metadata["id"] + ".parquet")), symbols, start, end])
+        fields = [column[0] for column in cursor.description]
+        while rows := cursor.fetchmany(batch):
+            for row in rows:
+                yield dict(zip(fields, row))
+
+
 def synthetic() -> dict:
     base = 1_735_754_400_000
     events = []
