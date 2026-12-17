@@ -10,7 +10,7 @@ from .orders import ACTIVE, Intent, OrderBook, Status
 from .portfolio import Portfolio, Position
 from .replay import Priority, Replay
 from .risk import Limits, RiskGate
-from .strategies import Strategy, StrategyContext
+from .strategies import StrategyContext, build as build_strategy
 
 
 MAX_CURVE_POINTS = 20_000
@@ -35,7 +35,7 @@ def run(config: BacktestConfig, events: Iterable[dict], progress, *, warmup: lis
     portfolio = Portfolio(config.capital_cents)
     gate = RiskGate(book, portfolio, Limits(config.max_order_quantity, config.max_order_value_cents,
                                             config.max_position_quantity))
-    strategy = Strategy(config.strategy, config.short, config.long, config.threshold_bps)
+    strategy = build_strategy(config)
     for event in warmup or []:
         if event["time_ms"] >= config.start_ms:
             raise ValueError("Warmup data must precede the scoring window")

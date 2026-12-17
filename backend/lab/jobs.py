@@ -8,7 +8,7 @@ from threading import Event, Thread
 
 from psycopg.types.json import Jsonb
 
-from . import data, run_log
+from . import data, ml, run_log
 from .backtest import run
 from .config import BacktestConfig
 
@@ -38,6 +38,8 @@ def submit(config: BacktestConfig, user, key: str | None = None) -> dict:
         raise ValueError("Selected instrument is unavailable in this dataset")
     if config.start_ms < metadata["start_ms"] or config.end_ms > metadata["end_ms"]:
         raise ValueError("Run interval is outside dataset coverage")
+    if config.model_id is not None:
+        ml.require_completed(config.model_id, user)
     count = data.count_events(config.dataset_id, config.symbols, config.start_ms, config.end_ms)
     if count == 0:
         raise ValueError("Selected window has no market events")

@@ -181,8 +181,9 @@ export function OptimizationView({ runs }: { runs: Run[] }) {
           {search === "bayesian" && <label>Trials<input name="trials" type="number" min="1" max="64" defaultValue="12" required /></label>}
           <fieldset key={base.id}><legend>Search candidates</legend>
             {base.config.strategy === "moving_average" && <label>Short window<input name="short" placeholder="3, 5, 7" /></label>}
-            <label>Long window<input name="long" placeholder="12, 15, 20" /></label>
-            {base.config.strategy !== "moving_average" && <label>Threshold (bps)<input name="threshold_bps" placeholder="10, 20, 40" /></label>}
+            {base.config.strategy !== "ml_signal" && <label>Long window<input name="long" placeholder="12, 15, 20" /></label>}
+            {base.config.strategy !== "moving_average" && <label>{base.config.strategy === "ml_signal" ? "Probability margin (bps)" : "Threshold (bps)"}
+              <input name="threshold_bps" placeholder={base.config.strategy === "ml_signal" ? "200, 500, 800" : "10, 20, 40"} /></label>}
             <label>Quantity<input name="quantity" defaultValue="5, 10, 15" /></label>
           </fieldset>
           <button className="primary" disabled={submitting}>{submitting ? "Scheduling…" : "Start study"}</button>

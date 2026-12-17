@@ -44,10 +44,13 @@ class FeatureContracts(unittest.TestCase):
     def test_catalog_matches_parameter_model(self):
         response = self.client.get("/api/v1/strategies")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.json()), 3)
-        for entry in response.json():
-            self.assertEqual(entry["defaults"], StrategyParameters().model_dump())
+        entries = {entry["id"]: entry for entry in response.json()}
+        self.assertEqual(set(entries), {"moving_average", "momentum", "mean_reversion", "ml_signal"})
+        for entry in entries.values():
+            expected = StrategyParameters().model_dump() | ({"threshold_bps": 500} if entry["requires_model"] else {})
+            self.assertEqual(entry["defaults"], expected)
             self.assertEqual(entry["limits"]["quantity"], {"min": 1, "max": 100_000})
+        self.assertEqual(entries["ml_signal"]["limits"]["threshold_bps"], {"min": 0, "max": 4999})
 
     def test_momentum_warmup_and_symbol_isolation(self):
         strategy = Strategy("momentum", 2, 3, 100)

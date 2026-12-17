@@ -486,3 +486,15 @@ body:has(.shell) > .masthead { display:none; }
   .motion-disclosure[open]::details-content { height:auto; }
 }
 @media(prefers-reduced-motion:reduce) { .equity-morph path,.motion-disclosure::details-content { transition:none; } }
+
+/* ML Research evidence */
+.bar-list { list-style:none; margin:0; padding:0; display:grid; gap:6px; }
+.bar-list li { display:grid; grid-template-columns:minmax(110px, 1fr) 2fr 56px; gap:10px; align-items:center; }
+.bar-list meter { width:100%; height:10px; }
+.bar-list output { text-align:right; font-variant-numeric:tabular-nums; }
+.histogram { display:flex; align-items:flex-end; gap:2px; height:140px; padding:6px 0; border-bottom:1px solid #2a3446; }
+.histogram span { flex:1; min-height:1px; background:#20a9f4; border-radius:2px 2px 0 0; }
+.histogram-axis { display:flex; justify-content:space-between; font-size:11px; opacity:.7; }
+.reliability { width:100%; max-width:260px; display:block; margin:0 auto 8px; }
+.button-link { display:inline-block; padding:7px 12px; border-radius:6px; text-decoration:none; }
+.window-size { margin:4px 0; font-size:13px; }

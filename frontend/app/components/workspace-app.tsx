@@ -5,7 +5,7 @@ import { readContext, withContext, writeContext } from "./context";
 import { Chart } from "./chart";
 import { MarketExplorer } from "./market";
 import { Analytics, EventTable, FilledOrders, metric, Orders, PortfolioView, ReplayView, RiskView } from "./results";
-import { api, label, type Comparison, type Dataset, type Point, type Run, type RunConfig, type Strategy } from "./types";
+import { api, label, type Comparison, type Dataset, type Model, type Point, type Run, type RunConfig, type Strategy } from "./types";
 import { eventsPath, useServer, type EventPage } from "./run-events";
 
 import { OptimizationView } from "./optimization";
@@ -28,7 +28,7 @@ function strategyIssue(strategy: Strategy | undefined, values: Record<string, nu
     if (!Number.isInteger(values[key]) || values[key] < min || values[key] > max)
       return `${label(key)} must be a whole number between ${min} and ${max}.`;
   }
-  return values.short >= values.long ? "Short window must be below long window." : "";
+  return !strategy.requires_model && values.short >= values.long ? "Short window must be below long window." : "";
 }
 
 function StrategyStudio({ catalog, selected, select, configure, values, openBacktest, run, runs, selectRun }: {
@@ -74,6 +74,12 @@ function BacktestForm({ datasets, strategy, parameters, submit }: {
   const dataset = datasets.find(item => item.id === datasetId) ?? datasets[0];
   const [symbols, setSymbols] = useState<string[] | null>(null);
   const [pending, setPending] = useState(false);
+  const models = useServer<Model[]>(strategy?.requires_model ? "models" : null);
+  const trained = (models.value ?? []).filter(model => model.status === "completed");
+  const [modelId, setModelId] = useState("");
+  useEffect(() => setModelId(readContext().model ?? ""), []);
+  const model = strategy?.requires_model ? trained.find(item => item.id === modelId) ?? trained[0] : undefined;
+  const needsModel = Boolean(strategy?.requires_model && !model);
   const selected = symbols ?? dataset?.symbols ?? [];
   // The run window is known before submission, so its event count and the per-run limit are shown up front.
   const [range, setRange] = useState<{ dataset: string; start: string; end: string } | null>(null);
@@ -102,11 +108,11 @@ function BacktestForm({ datasets, strategy, parameters, submit }: {
     const values = Object.fromEntries(fields.map(([, name]) => [name, Number(form.get(name))]));
     const start = windowStart;
     const end = windowEnd;
-    if (!validWindow || tooLarge || empty) return;
+    if (!validWindow || tooLarge || empty || needsModel) return;
     setPending(true);
     try {
       await submit({ ...parameters, ...values, strategy: strategy.id, strategy_version: strategy.version, dataset_id: dataset.id,
-        symbols: selected, start_ms: start, end_ms: end, stop_at_ms: null,
+        symbols: selected, start_ms: start, end_ms: end, stop_at_ms: null, model_id: model?.id ?? null,
         benchmark: String(form.get("benchmark")) || null } as RunConfig);
     } finally {
       setPending(false);
@@ -138,8 +144,12 @@ function BacktestForm({ datasets, strategy, parameters, submit }: {
       <details><summary>Risk limits</summary><div className="field-stack">
         {fields.slice(4).map(([title, name, value]) => <label key={name}>{title}<input name={name} type="number" min={1} defaultValue={value} required /></label>)}
       </div></details>
-      <p>{strategy?.name ?? "Select a strategy"} · {parameters.quantity} shares</p>
-      <button className="primary" disabled={pending || !selected.length || !validWindow || tooLarge || empty ||
+      {strategy?.requires_model && <label>Model<select value={model?.id ?? ""} onChange={e => { setModelId(e.target.value); writeContext({ model: e.target.value }); }}>
+        {trained.map(item => <option key={item.id} value={item.id}>{item.name} · {item.config.symbols.join(", ")} · {item.config.horizon}-bar horizon</option>)}
+      </select></label>}
+      {needsModel && <p role="alert">{models.value ? "No trained model yet. " : "Loading models… "}<a href={withContext("/ml-research")}>Train one in ML Research</a> to run this strategy.</p>}
+      <p>{strategy?.name ?? "Select a strategy"} · {parameters.quantity} shares{strategy?.requires_model ? ` · probability margin ${parameters.threshold_bps} bps` : ""}</p>
+      <button className="primary" disabled={pending || !selected.length || !validWindow || tooLarge || empty || needsModel ||
         Boolean(strategyIssue(strategy, parameters))}>Run backtest</button>
     </form> : <p>Import a historical dataset in <a href="/market-data">Market Data</a> before running a backtest.</p>}
   </section>;
@@ -267,8 +277,8 @@ export default function WorkspaceApp({ initialWorkspace = "Market Data" }: { ini
     if (initialWorkspace === "Replay" && query.has("time") && Number.isFinite(Number(query.get("time"))))
       setStartReplay({time: Number(query.get("time")), kind: query.get("kind") ?? undefined, order: query.get("order") ?? undefined});
     updateSelected(readContext().run ?? "");
-    // Unsaved strategy parameter drafts are per tab; the selected run and dataset are always in the URL.
-    setStrategy(sessionStorage.getItem("research.strategy") ?? "moving_average");
+    // Unsaved strategy parameter drafts are per tab; the selected run, dataset and model are always in the URL.
+    setStrategy(query.has("model") ? "ml_signal" : sessionStorage.getItem("research.strategy") ?? "moving_average");
     try { setDrafts(JSON.parse(sessionStorage.getItem("research.parameters") ?? "{}")); } catch { setDrafts({}); }
   }, [initialWorkspace]);
   function setSelected(id: string) {

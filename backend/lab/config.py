@@ -22,8 +22,10 @@ class BacktestConfig(StrategyParameters):
     symbols: list[str] = Field(min_length=1, max_length=10)
     start_ms: int = Field(ge=0)
     end_ms: int = Field(ge=0)
-    strategy: Literal["moving_average", "momentum", "mean_reversion"] = "moving_average"
+    strategy: Literal["moving_average", "momentum", "mean_reversion", "ml_signal"] = "moving_average"
     strategy_version: Literal["1"] = "1"
+    # Registered model scored by ml_signal; threshold_bps is then the probability margin around 0.5.
+    model_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     capital_cents: int = Field(default=10_000_000, ge=1, le=10**12)
     latency_ms: int = Field(default=0, ge=0, le=3_600_000)
     fee_cents: int = Field(default=0, ge=0, le=100_000)
@@ -48,4 +50,8 @@ class BacktestConfig(StrategyParameters):
             raise ValueError("Benchmark must be one of the selected instruments")
         if self.stop_at_ms is not None and not self.start_ms <= self.stop_at_ms <= self.end_ms:
             raise ValueError("Stop time must be inside the run interval")
+        if (self.strategy == "ml_signal") != (self.model_id is not None):
+            raise ValueError("Select a trained model for the ML signal strategy, and only for it")
+        if self.strategy == "ml_signal" and self.threshold_bps >= 5000:
+            raise ValueError("Probability margin must be below 5,000 bps")
         return self

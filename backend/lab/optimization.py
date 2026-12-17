@@ -31,6 +31,7 @@ class StudyConfig(BaseModel):
             "moving_average": {"short", "long", "quantity"},
             "momentum": {"long", "threshold_bps", "quantity"},
             "mean_reversion": {"long", "threshold_bps", "quantity"},
+            "ml_signal": {"threshold_bps", "quantity"},
         }[self.base.strategy]
         if not self.space.keys() <= allowed:
             raise ValueError("Search parameters must apply to the selected strategy")
@@ -100,6 +101,11 @@ def evaluate(base: dict, params: dict, events: list[dict], ranges: list[list[int
 
 def create(config: StudyConfig, user, key: str | None = None) -> dict:
     dataset = data.dataset(config.base.dataset_id, user)
+    if config.base.model_id is not None:
+        from . import ml
+        ml.require_completed(config.base.model_id, user)
+        if any(value >= 5000 for value in config.space.get("threshold_bps", [])):
+            raise ValueError("Probability margin candidates must be below 5,000 bps")
     if (set(config.base.symbols) - set(dataset["symbols"]) or config.base.start_ms < dataset["start_ms"]
             or config.base.end_ms > dataset["end_ms"]):
         raise ValueError("Study instruments and interval must be inside the dataset")

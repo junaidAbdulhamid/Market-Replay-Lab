@@ -12,6 +12,30 @@ export type Market = {
 
 export type Strategy = {
   id: string; name: string; version: string; source: string; defaults: Record<string, number>; limits: Record<string, { min: number; max: number }>;
+  /** Model-backed strategies score bars with a trained model from ML Research. */
+  requires_model?: boolean;
+};
+
+export type ClassificationMetrics = { rows: number; base_rate: number; accuracy: number; auc: number | null; log_loss: number; brier: number };
+
+export type ModelEvaluation = {
+  feature_version: string; features: string[]; best_iteration: number;
+  splits: Record<"train" | "validation" | "test", { rows: number; start_ms: number; end_ms: number }> & { purged: number };
+  metrics: Record<"train" | "validation" | "test", ClassificationMetrics>;
+  calibration: { low: number; high: number; count: number; predicted: number; observed: number }[];
+  importance: { feature: string; gain: number }[];
+  predictions: { edges: number[]; counts: number[] };
+  drift: { feature: string; psi: number | null }[];
+};
+
+export type ModelConfig = {
+  name: string; dataset_id: string; symbols: string[]; start_ms: number; end_ms: number;
+  horizon: number; n_estimators: number; max_depth: number; learning_rate: number;
+};
+
+export type Model = {
+  id: string; name: string; config: ModelConfig; status: string; error: string | null;
+  created_at: string; completed_at: string | null; evaluation?: ModelEvaluation | null; test?: ClassificationMetrics | null;
 };
 
 export type RunConfig = {
@@ -22,6 +46,7 @@ export type RunConfig = {
   benchmark: string | null;
   max_order_quantity: number; max_order_value_cents: number; max_position_quantity: number;
   max_exposure_bps: number; daily_loss_bps: number; drawdown_bps: number; stale_ms: number; stop_at_ms: number | null;
+  model_id?: string | null;
 };
 
 export type Fill = {

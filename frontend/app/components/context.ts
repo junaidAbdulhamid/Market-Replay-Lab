@@ -1,18 +1,18 @@
 /**
- * The selected dataset and run live in the URL (?dataset=…&run=…) so every page, reload and shared
- * link identifies the same research context. Nothing about the selection is kept in browser storage.
+ * The selected dataset, run and model live in the URL (?dataset=…&run=…&model=…) so every page, reload
+ * and shared link identifies the same research context. Nothing about the selection is kept in browser storage.
  */
-export type ResearchContext = { run?: string; dataset?: string };
+export type ResearchContext = { run?: string; dataset?: string; model?: string };
 
-const KEYS = ["run", "dataset"] as const;
+const KEYS = ["run", "dataset", "model"] as const;
 
 export function readContext(): ResearchContext {
   if (typeof window === "undefined") return {};
   const query = new URLSearchParams(window.location.search);
-  return { run: query.get("run") ?? undefined, dataset: query.get("dataset") ?? undefined };
+  return { run: query.get("run") ?? undefined, dataset: query.get("dataset") ?? undefined, model: query.get("model") ?? undefined };
 }
 
-export function writeContext(next: { run?: string | null; dataset?: string | null }) {
+export function writeContext(next: { run?: string | null; dataset?: string | null; model?: string | null }) {
   const url = new URL(window.location.href);
   for (const key of KEYS) {
     if (!(key in next)) continue;

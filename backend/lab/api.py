@@ -11,7 +11,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from pydantic import AwareDatetime, BaseModel, Field
 from typing import Literal
 
-from . import accounts, data, ingestions, jobs, provider, run_log
+from . import accounts, data, ingestions, jobs, ml, provider, run_log
 from .accounts import User
 from .auth_api import current_user, router as auth_router
 from .comparison import compare
@@ -19,6 +19,7 @@ from .config import BacktestConfig
 from .strategies import catalog
 from .paper_ticket import PaperTicket, evaluate as evaluate_ticket
 from .optimization_api import router as optimization_router
+from .ml_api import router as ml_router
 
 logger = logging.getLogger(__name__)
 
@@ -43,10 +44,12 @@ async def lifespan(app):
     shutdown = Event()
     importer = None
     worker = None
+    trainer = None
     try:
         data.migrate()
         worker = jobs.start(shutdown)
         importer = ingestions.start(shutdown)
+        trainer = ml.start(shutdown)
     except psycopg.OperationalError:
         logger.warning("PostgreSQL unavailable. Historical workspace requires the database.")
     try:
@@ -57,6 +60,8 @@ async def lifespan(app):
             importer.join(timeout=2)
         if worker:
             worker.join(timeout=6)
+        if trainer:
+            trainer.join(timeout=2)
 
 
 app = FastAPI(title="Market Replay Lab", lifespan=lifespan)
@@ -76,6 +81,7 @@ async def workspace_access(request, call_next):
 
 app.include_router(auth_router)
 app.include_router(optimization_router)
+app.include_router(ml_router)
 
 
 class HistoricalImport(BaseModel):
