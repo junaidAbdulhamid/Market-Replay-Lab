@@ -32,7 +32,8 @@ class Cancelled(Exception):
     pass
 
 
-def submit(config: BacktestConfig, user, key: str | None = None) -> dict:
+def validate(config: BacktestConfig, user) -> int:
+    """Checks a backtest the user may run, without queuing it. Returns the window's market event count."""
     metadata = data.dataset(config.dataset_id, user)
     if set(config.symbols) - set(metadata["symbols"]):
         raise ValueError("Selected instrument is unavailable in this dataset")
@@ -45,6 +46,11 @@ def submit(config: BacktestConfig, user, key: str | None = None) -> dict:
         raise ValueError("Selected window has no market events")
     if count > max_run_events():
         raise ValueError(f"Selected window has {count:,} events. Shorten it to at most {max_run_events():,}.")
+    return count
+
+
+def submit(config: BacktestConfig, user, key: str | None = None) -> dict:
+    validate(config, user)
     payload = config.model_dump(mode="json")
     identity = "key:" + key if key else json.dumps(payload, sort_keys=True)
     # Run identifiers are scoped to their owner so identical configurations never collide across users.

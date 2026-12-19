@@ -20,6 +20,7 @@ from .strategies import catalog
 from .paper_ticket import PaperTicket, evaluate as evaluate_ticket
 from .optimization_api import router as optimization_router
 from .ml_api import router as ml_router
+from .assistant_api import router as assistant_router
 
 logger = logging.getLogger(__name__)
 
@@ -82,6 +83,7 @@ async def workspace_access(request, call_next):
 app.include_router(auth_router)
 app.include_router(optimization_router)
 app.include_router(ml_router)
+app.include_router(assistant_router)
 
 
 class HistoricalImport(BaseModel):

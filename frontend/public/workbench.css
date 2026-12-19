@@ -498,3 +498,18 @@ body:has(.shell) > .masthead { display:none; }
 .reliability { width:100%; max-width:260px; display:block; margin:0 auto 8px; }
 .button-link { display:inline-block; padding:7px 12px; border-radius:6px; text-decoration:none; }
 .window-size { margin:4px 0; font-size:13px; }
+
+/* AI Research */
+.assistant-layout { display:grid; grid-template-columns:minmax(200px, 260px) 1fr; gap:14px; align-items:start; }
+.assistant-list ul { list-style:none; margin:0; padding:0; display:grid; gap:4px; }
+.assistant-list button[aria-current="true"] { font-weight:600; text-decoration:underline; }
+.assistant-messages { display:grid; gap:10px; max-height:60vh; overflow:auto; padding-right:4px; }
+.assistant-message { padding:10px 12px; border-radius:8px; background:#141c2a; }
+.assistant-message.user { background:#1b2a42; }
+.assistant-message small { display:block; opacity:.7; margin-bottom:4px; }
+.assistant-text { white-space:pre-wrap; line-height:1.5; }
+.assistant-tool { font-size:12px; opacity:.75; margin:0; font-family:ui-monospace, monospace; }
+.proposal-card { border:1px solid #2f4a75; border-radius:8px; padding:10px 12px; margin-top:12px; }
+.assistant-form { display:grid; gap:6px; margin-top:12px; }
+.assistant-form textarea { width:100%; resize:vertical; }
+@media (max-width: 900px) { .assistant-layout { grid-template-columns:1fr; } }
