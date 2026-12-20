@@ -78,3 +78,15 @@ Verification used a disposable PostgreSQL 16 database. Against it, backend unitt
 Implemented an Alpaca market-data-only WebSocket capture command with authenticated subscription acknowledgement, bounded message/time budgets, reconnect segmentation and local receive timestamps. Offline protocol testing verified the subscription path and resulting quote. Settings exposes credential presence and tab-local dataset choice; the browser stores the preferred import feed. System Health polls actual ingestion records and manifest storage counts. Provider authentication, data entitlements and private retention rights still require account verification.
 
 Final verification on the integrated branch passed 39 backend tests and 23 browser tests. One optional distributed worker test was skipped. A cancellation regression timed out when two suites shared the same active database worker; the full backend suite passed when run serially after the browser server exited. The migration report records remaining scope and provider blockers.
+
+### Real application
+
+Addressed the five weaknesses from the release assessment on the `real-application` branch.
+
+- **Ownership.** Added accounts with sessions. Datasets, runs, studies, models and AI conversations record an owner, and every query filters on it. Records from another account return 404.
+- **Consistent screens.** Removed every mock data source and preview mode. Pages read the API for the signed-in account, carry record IDs in the URL, and show an empty state that says what to create.
+- **Large windows.** Backtesting shows the event count and the limit before submission. The engine replays windows of up to five million events in batches and writes each run's log to Parquet. Views read the log a page at a time.
+- **Navigation.** Removed Paper Trading. `/paper-trading` redirects to Replay.
+- **Release readiness.** ML Research trains and registers XGBoost models with chronological, purged splits and stored evaluation evidence. A completed model can drive the `ml_signal` strategy. AI Research uses Claude over read-only tools scoped to the owner, and proposed backtests wait for the owner's approval. Both pages show an explicit unavailable state until a model or a key exists.
+
+The browser suite was rewritten around real accounts. It signs up through the UI, seeds a labelled synthetic dataset per account, and checks the acceptance path: empty states, backtest, replay, exchange, comparison, reload and a second account being refused. AI stays unconfigured in tests, so no billed calls are made. Verification passed the backend suite and the browser suite. The optional distributed optimization test was skipped. Authenticated Alpaca imports and live Claude calls were not exercised.

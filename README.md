@@ -2,7 +2,7 @@
 
 A paper-only workbench for historical strategy research, deterministic execution simulation, and evidence-based experiment comparison.
 
-## Run Module 1 locally
+## Run locally
 
 Prerequisites include Docker with Compose, uv, and Node.js 22 or later in the supported Next.js range. Start the database from the repository root.
 
@@ -10,7 +10,7 @@ Prerequisites include Docker with Compose, uv, and Node.js 22 or later in the su
 docker compose up -d --wait postgres
 ```
 
-Start the backend in one terminal. The API applies the numbered migrations and registers the synthetic two-instrument dataset when it starts.
+Start the backend in one terminal. The API applies the numbered migrations when it starts.
 
 ```sh
 cd backend
@@ -26,15 +26,20 @@ npm ci
 npm run dev
 ```
 
-Open `http://localhost:3000`. The API reference is at `http://127.0.0.1:8000/docs`. See [.env.example](.env.example) for server environment settings. Export provider credentials before starting the backend to enable Alpaca imports. Keep this setup private or single-user.
+Open `http://localhost:3000`. The API reference is at `http://127.0.0.1:8000/docs`. See [.env.example](.env.example) for server environment settings. Export provider credentials before starting the backend to enable Alpaca imports.
+
+## Accounts
+
+Open `http://localhost:3000` and create an account. Every dataset, run, study, model and AI conversation belongs to the account that created it, and other accounts receive 404 for it. The first account on a deployment also claims records created before accounts existed. Synthetic test datasets are not claimed. Set `MARKET_SIGNUP=closed` after creating the first account to stop new sign-ups.
 
 ## Try the historical workflow
 
-1. Open **Market Data** and select SIM or DEMO. Inspect candles, quotes, trades, and dataset quality. Use **Import Alpaca historical data** for entitled data.
-2. Open **Strategy Studio** and choose a built-in strategy. Configure the indicator windows, threshold, and order size.
-3. In **Backtesting**, select instruments and a UTC date range. Configure capital, fees, latency, slippage, benchmark, and limits. Run the backtest.
-4. Inspect analytics, order lifecycles, replay, top of book, portfolio, and risk. Open **Experiments** to compare completed runs or change latency in a controlled rerun.
-5. Open **Synthetic demo** and compare 0 ms against 250 ms. The two orders fill 100 and 40 shares respectively. The evidence panel shows the 100 ms quote that reduced available liquidity.
+1. Open **Market Data** and import entitled Alpaca history. A new account has no data, and each page says so rather than showing sample values.
+2. Open **Strategy Studio** and choose a built-in strategy. Configure the indicator windows, threshold and order size.
+3. In **Backtesting**, select instruments and a UTC date range. The form shows how many market events the window contains, and the limit, before you submit. Configure capital, fees, latency, slippage, benchmark and limits, then run the backtest.
+4. Inspect analytics, orders, replay, exchange, portfolio and risk for the run. The run ID is in the URL, so a link or reload opens the same run. Open **Experiments** to compare completed runs or rerun one with a different latency.
+5. Open **ML Research** to train an XGBoost model on a dataset, review its evidence, and backtest the `ml_signal` strategy with it.
+6. Open **AI Research** to ask Claude about your own datasets, runs and models. Claude can propose a backtest; it runs only after you approve it.
 
 ## Verify
 
@@ -51,6 +56,8 @@ npm run build
 npx playwright install chromium
 npx playwright test
 ```
+
+The browser suite starts its own API and web servers on ports 8031 and 3031 against `E2E_DATABASE_URL`, falling back to `DATABASE_URL` and then `postgresql://replay:replay@127.0.0.1:54329/replay_test`, and the dataset folder `backend/var/e2e/data`. Use a disposable database. Tests sign up throwaway accounts, and they give those accounts labelled synthetic datasets with `uv run python -m lab.seed synthetic|walk --email <account>`. AI is left unconfigured, so the suite checks the unavailable state and does not make billed calls. Set `E2E_BROWSER_CHANNEL=chrome` to use the installed Chrome instead of the downloaded Chromium.
 
 See the [roadmap](docs/roadmap.md), [UI inspiration](docs/ui-inspiration.md), [architecture](docs/architecture.md), [simulation assumptions](docs/simulation-assumptions.md), [API reference](docs/api-reference.md), and [project log](docs/project-log.md).
 
@@ -77,44 +84,30 @@ With the worker running, set `MARKET_REPLAY_TEST_OPTIMIZATION=1` and `TEMPORAL_A
 
 ## Data
 
-Performance Analytics at `/analytics` uses synthetic data for the report, including the chart series and unavailable metric states. The source is selected in `frontend/src/data/analytics.ts` through `AnalyticsDataSource`. It defaults to `VITE_DATA_SOURCE=mock`. To connect real reports, implement the `api` source and register it in `getAnalyticsSource()`. The engine-backed analytics workspace is at `/analytics-workbench`.
-
-Experiments & Root-Cause Analysis at `/experiments` uses a synthetic comparison and event evidence. To connect real runs, implement `ExperimentsDataSource` and register it in `getExperimentsSource()` in `frontend/src/data/experiments.ts`. It defaults to `VITE_DATA_SOURCE=mock`. The engine-backed comparison is available at `/experiments-workbench`.
-
-### ML Research
-
-All ML Research values at `/ml-research` are synthetic, including the model registry, importance scores, drift, calibration bins, offline quality and simulated performance. Presentation data and the `MlResearchDataSource` seam live in `frontend/src/data/mlResearch.ts`; the mock is the default. Set `NEXT_PUBLIC_DATA_SOURCE=api` only after an API implementation is registered. The page is analysis-only and does not place trades.
+Every page reads from the API for the signed-in account. There are no mock data sources or preview modes. A page with nothing to show says what is missing and links to where it can be created.
 
 ### Historical market data
 
-Export server-side `ALPACA_KEY_ID` and `ALPACA_SECRET_KEY` before starting FastAPI. Open Market Data Explorer → Import Alpaca historical data. Select symbols, a UTC interval, event types and an entitled feed. For example, select AAPL on December 2, 2025, 15:00–15:05 UTC with IEX quotes, trades and bars. Inspect the registered dataset and quality counters before selecting it in Backtesting. The importer stores raw-adjustment bars. Execution uses available quote liquidity and the simulator's cent price grid. Historical quotes before November 3, 2025 require round-lot metadata and currently cannot be imported.
+Export server-side `ALPACA_KEY_ID` and `ALPACA_SECRET_KEY` before starting FastAPI. Open Market Data → Import Alpaca historical data. Select symbols, a UTC interval, event types and an entitled feed. For example, select AAPL on December 2, 2025, 15:00–15:05 UTC with IEX quotes, trades and bars. Inspect the registered dataset and quality counters before selecting it in Backtesting. The importer stores raw-adjustment bars. Execution uses available quote liquidity and the simulator's cent price grid. Historical quotes before November 3, 2025 require round-lot metadata and currently cannot be imported.
 
-Set `MARKET_REPLAY_DEMO=1` explicitly when using synthetic regression datasets. Default historical import budgets are seven days and ten pages per event type. Streaming ingestion is pending. Confirm private storage and feed entitlements with the provider before importing licensed data.
+Default import budgets are seven days and ten pages per event type (`MARKET_IMPORT_MAX_DAYS`, `MARKET_IMPORT_MAX_PAGES`). Confirm private storage and feed entitlements with the provider before importing licensed data.
 
-The Explorer submits a durable import to `POST /api/v1/datasets/ingestions`. Poll its ID with `GET /api/v1/datasets/ingestions/{id}` or cancel with `POST /api/v1/datasets/ingestions/{id}/cancel`. Identical completed requests reuse their dataset. Retrying an interrupted request reuses checkpointed pages. The private PostgreSQL database retains compressed provider pages for unfinished jobs and removes them on completion. Use this storage only with appropriate provider permissions.
-Strategy Optimization at `/optimization` uses a synthetic search, chart series, and worker state. To connect real studies, register an `OptimizationDataSource` in `frontend/src/data/optimization.ts` with a search loader and progress subscription. `VITE_DATA_SOURCE` defaults to `mock`. The engine-backed optimizer is available at `/optimization-workbench`.
+The Explorer submits a durable import to `POST /api/v1/datasets/ingestions`. Poll its ID with `GET /api/v1/datasets/ingestions/{id}` or cancel with `POST /api/v1/datasets/ingestions/{id}/cancel`. Identical completed requests reuse their dataset. Retrying an interrupted request reuses checkpointed pages. PostgreSQL keeps compressed provider pages for unfinished jobs and removes them on completion.
 
-Market Replay at `/replay` steps through a synthetic session. Replace the fixture through `ReplayDataSource` in `frontend/src/data/replay.ts` to connect recorded events. `VITE_DATA_SOURCE` defaults to `mock`. The engine-backed replay workspace is available at `/replay-workbench`.
+For an entitled market-data stream, run `uv run --locked python -m lab.market_stream AAPL --feed iex --seconds 60 --max-events 10000` from `backend/` with the same database, storage directory and credentials as the API. This optional, read-only capture registers a replay dataset per connection segment. A disconnect closes the segment so replay does not carry liquidity across the gap. It does not deploy a strategy or submit orders.
 
-Simulated Exchange at `/exchange` shows synthetic order-book snapshots and matching evidence. Replace the fixture through `ExchangeDataSource` in `frontend/src/data/exchange.ts` to connect the simulator. `VITE_DATA_SOURCE` defaults to `mock`. The engine-backed Exchange remains at `/exchange-workbench`.
+### Large backtests
 
-Home at `/home` uses synthetic investigation progress, journeys, and recent activity. Replace the mock through `HomeDataSource` in `frontend/src/data/home.ts` to connect real activity. The page index uses the shared navigation in `frontend/src/data/shell.ts`. `VITE_DATA_SOURCE` defaults to `mock`.
+A backtest may replay up to `MARKET_MAX_RUN_EVENTS` market events (default 5,000,000). The engine reads the window in batches, and writes each run's event log to `var/runs/<run id>.parquet` (`MARKET_REPLAY_RUNS`). Replay, order and risk views read that log a page at a time. The equity curve keeps at most 20,000 points and preserves each bucket's drawdown.
 
-Order Management at `/orders` uses synthetic orders and lifecycle evidence. Replace the fixture through `OrdersDataSource` in `frontend/src/data/orders.ts` to connect recorded orders. `VITE_DATA_SOURCE` defaults to `mock`. The engine-backed order workspace is at `/orders-workbench`.
+### ML Research
 
-### Account workspace data
+Models are XGBoost classifiers trained on bar features from one of your datasets. Rows are split chronologically into 60% train, 20% validation and 20% test, and rows whose label crosses a split boundary are removed. The registry stores each model's metrics, calibration, feature importance, prediction distribution and drift, and its artifact in `var/models/<model id>.ubj` (`MARKET_REPLAY_MODELS`). A model is usable in Backtesting only after training completes. Until then, the page shows that no evidence exists.
 
-Portfolio and Risk Center use synthetic paper-account data. Their source interfaces live in `frontend/src/data/portfolio.ts` and `frontend/src/data/risk.ts`. The default mock source runs locally, including emergency-stop confirmation. The `api` source selection is reserved for the future service integration. Engine-backed views are available at `/portfolio-workbench` and `/risk-workbench`.
+### AI Research
 
-### Connected paper workspace
+AI Research uses the Claude API. Put `ANTHROPIC_API_KEY` in `backend/.env` (never in the frontend) and restart the API. Without a key the page shows that AI is not configured. Claude reads your account's datasets, runs, orders, events and models through read-only tools. It can only propose a backtest, and the proposal runs after you approve it. `MARKET_AI_DAILY_REQUESTS` limits model requests per account per day, and `MARKET_AI_MAX_CONVERSATION_TOKENS` limits each conversation.
 
-The main workspace opens in engine mode. Start at `/strategy-studio`, configure a historical backtest, then inspect its replay, exchange events, orders, analytics, portfolio and risk audit from the sidebar. The selected dataset, strategy parameters and run are carried within the browser tab. Home lists persisted runs and links to their individual reports. Reference preview in the top bar opens the illustrative design fixtures described above. All execution is simulated.
+### Deployment
 
-For an entitled market-data stream, run `uv run --locked python -m lab.market_stream AAPL --feed iex --seconds 60 --max-events 10000` from `backend/` with the same database, storage directory and credentials as the API. This optional, read-only capture registers a replay dataset per connection segment. A disconnect closes the segment so replay will not carry liquidity across the gap. Use Market Data Explorer and Backtesting to inspect the registered capture. It does not deploy a strategy or submit orders.
-AI Research at /ai-research uses synthetic session data from AiResearchDataSource in frontend/src/data/aiResearch.ts. Proposal decisions affect only the open page.
-
-### Private workspace deployment
-
-Public access requires HTTPS and MARKET_WORKSPACE_CREDENTIAL (a username:password pair) on the Next.js server. Set the same random MARKET_API_TOKEN on Next.js and FastAPI and keep the backend bound to loopback or a private network. Each deployment authorizes one shared workspace. Use a separate database and dataset storage directory per independently authorized workspace. Local development without credentials requires loopback binding. Keep MARKET_REPLAY_DEMO disabled outside disposable test environments.
-
-For a local production preview, bind Next.js to 127.0.0.1 and set MARKET_LOCAL_PREVIEW=1. Without that explicit development exception the production frontend requires workspace credentials.
+Sessions use an HTTP-only cookie. Set `MARKET_SECURE_COOKIES=1` when serving over HTTPS. The API refuses requests from outside localhost unless `MARKET_API_TOKEN` is set. Set the same random token on Next.js and FastAPI, and keep the backend on loopback or a private network. Set `MARKET_SIGNUP=closed` once the operator account exists. See [.env.example](.env.example) for every setting.

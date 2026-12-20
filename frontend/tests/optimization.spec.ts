@@ -1,18 +1,21 @@
 import { expect, test } from "@playwright/test";
+import { seed, signUp } from "./support";
 
 test.skip(!process.env.MARKET_REPLAY_TEST_OPTIMIZATION, "Requires a running Temporal and Ray optimization worker");
 
-test("runs a real study, shows fold scores and evaluates the winner on a reserved holdout", async ({ page, request }) => {
+test("runs a real study, shows fold scores and evaluates the winner on a reserved holdout", async ({ page }) => {
   test.setTimeout(120_000);
+  const request = page.request;
+  const email = await signUp(page);
+  const datasetId = seed(email);
   const datasets = await (await request.get("/api/lab/datasets")).json();
-  const dataset = datasets.find((item: { provenance: { mode: string } }) => item.provenance.mode === "synthetic");
+  const dataset = datasets.find((item: { id: string }) => item.id === datasetId);
   const base = await (await request.post("/api/lab/backtests", { data: {
     dataset_id: dataset.id, symbols: ["DEMO"], start_ms: dataset.start_ms, end_ms: dataset.end_ms,
     strategy: "moving_average", short: 3, long: 8, capital_cents: 10_000_000 + Date.now() % 10_000_000,
   } })).json();
   await expect.poll(async () => (await (await request.get("/api/lab/backtests/" + base.id)).json()).status).toBe("completed");
-  await page.goto("/marketdata");
-  await page.getByRole("button", { name: "Optimization", exact: true }).click();
+  await page.goto("/optimization");
   await page.getByLabel("Base backtest").selectOption(base.id);
   await page.getByLabel("Quantity", { exact: true }).fill("5, 10, 15");
   await page.getByRole("button", { name: "Start study" }).click();

@@ -1,6 +1,6 @@
-# Module 1 architecture
+# Architecture
 
-The browser uses a same-origin Next.js API proxy. FastAPI validates inputs and exposes dataset, strategy, experiment, and comparison operations. The simulation core takes normalized events and a pinned run configuration. It can run without HTTP or PostgreSQL.
+The browser uses a same-origin Next.js API proxy. FastAPI validates inputs and exposes account, dataset, strategy, experiment, comparison, model and assistant operations. Each request resolves the signed-in account, and every query is scoped to records that account owns. The simulation core takes normalized events and a pinned run configuration. It can run without HTTP or PostgreSQL.
 
 ```text
 Next.js → FastAPI → PostgreSQL run queue → local Python worker
@@ -9,7 +9,10 @@ Next.js → FastAPI → PostgreSQL run queue → local Python worker
                                             ↓
                               risk → order book → exchange → ledger
                                             ↓
-                              analytics and evidence → PostgreSQL
+                analytics → PostgreSQL     event log → var/runs/<id>.parquet
+
+PostgreSQL model queue → training worker → XGBoost → var/models/<id>.ubj
+Assistant thread → Claude API ⇄ read-only, owner-scoped tools → proposals (approved by the owner)
 ```
 
 ## Architecture decisions
@@ -22,6 +25,9 @@ Next.js → FastAPI → PostgreSQL run queue → local Python worker
 | Market history and run state | Parquet and DuckDB handle immutable market rows. PostgreSQL handles provenance, run state, database migrations, and persisted results. Dataset writes use a temporary file and atomic replacement before publishing metadata. |
 | Asynchronous execution | A bounded database queue and one local worker keep the deployment small. An advisory lock elects the worker and the next owner requeues interrupted runs. Conditional updates prevent cancelled runs from committing results. A single worker limits throughput. |
 | Explainable comparison | Run records retain stable strategy decisions, order IDs, quote changes, and fills. Shared dataset sequences align orders. Across different dataset versions the UI can compare settings and metrics, while sequence-based first-order attribution is unavailable. |
-| Private paper-only operation | Server-side environment settings hold provider credentials and the API serves local research. Use authentication and tenant isolation before a public multi-user deployment. The provider adapter fetches market data only. |
+| Ownership | Accounts sign in with a session cookie. Datasets, runs, studies, models and conversations record an owner, and every read and write filters on it. A missing and a foreign record both return 404. Server-side environment settings hold provider and Claude credentials. The provider adapter fetches market data only. |
+| Large windows | The engine pulls market events from DuckDB in batches of 50,000 and writes evidence to a staged JSONL file. That file becomes a Parquet event log when the run completes. Memory stays bounded by the batch and the bucketed equity curve rather than the window. Views page through the log. |
+| Model evidence | Training splits rows chronologically and purges labels that cross a boundary, so test metrics never see future rows. Evaluation is stored with the model, and a model is usable in a backtest only once it completes. |
+| AI | Claude answers through a manual tool loop. Its tools only read the caller's records, and the one action it can take, proposing a backtest, waits for the owner's approval. Daily request and per-conversation token limits bound cost. |
 
 Bring up PostgreSQL with Compose and run the API and frontend as directed in the README. For a private remote deployment, provision a durable PostgreSQL instance, keep the API behind the Next.js proxy and access controls, mount durable shared storage for the Parquet catalog, then set `DATABASE_URL`, `MARKET_REPLAY_DATA`, and `MARKET_REPLAY_API_URL`. The deployment model assumes the worker can read the same Parquet files as the API.

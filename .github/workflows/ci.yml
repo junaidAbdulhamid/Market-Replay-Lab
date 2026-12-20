@@ -1,11 +1,12 @@
 name: CI
 on: [push, pull_request]
 jobs:
-  module-one:
+  test:
     runs-on: ubuntu-latest
     env:
       MARKET_REPLAY_TEST_DB: '1'
       DATABASE_URL: postgresql://replay:replay@127.0.0.1:54329/replay
+      E2E_DATABASE_URL: postgresql://replay:replay@127.0.0.1:54329/replay
       UV_PYTHON: '3.12'
     services:
       postgres:
