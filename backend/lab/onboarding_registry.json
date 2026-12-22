@@ -1,0 +1,2130 @@
+{
+ "version": 1,
+ "pages": {
+  "home": {
+   "route": "/",
+   "title": "Home",
+   "summary": "Your datasets and backtests at a glance, with the two starting actions: import market data and configure a backtest.",
+   "capabilities": [
+    "List your datasets with source, coverage and event counts",
+    "List your backtests with strategy, latency and status",
+    "Open any dataset or run"
+   ]
+  },
+  "market-data": {
+   "route": "/market-data",
+   "title": "Market Data",
+   "summary": "Inspect a dataset's candles, quotes, trades and quality, and import Alpaca history.",
+   "capabilities": [
+    "Select a dataset and UTC range",
+    "Candle, volume and tick playback charts",
+    "Data quality counters: valid, duplicate and invalid events, bar gaps",
+    "Provenance: provider, feed or synthetic label",
+    "Durable Alpaca historical imports"
+   ]
+  },
+  "strategy-studio": {
+   "route": "/strategy-studio",
+   "title": "Strategy Studio",
+   "summary": "Choose a built-in strategy, read its trusted Python source and set its parameters.",
+   "capabilities": [
+    "Four built-in strategies: moving-average crossover, momentum, mean reversion, ML signal (XGBoost)",
+    "Read-only, versioned Python source",
+    "Parameter validation against published limits",
+    "Recorded decisions and risk events from completed runs"
+   ]
+  },
+  "backtesting": {
+   "route": "/backtesting",
+   "title": "Backtesting",
+   "summary": "Configure and run a historical simulation, then read its status and report.",
+   "capabilities": [
+    "Dataset, instruments and UTC window",
+    "Event count and per-run limit shown before submission",
+    "Capital, latency, fees, slippage, benchmark and risk limits",
+    "Progress, cancellation, report views"
+   ]
+  },
+  "analytics": {
+   "route": "/analytics",
+   "title": "Analytics",
+   "summary": "Performance and execution metrics for the selected completed run.",
+   "capabilities": [
+    "Return, drawdown, Sharpe, fill rate and fees",
+    "Equity against benchmark, drawdown chart",
+    "Daily and monthly return distributions",
+    "Execution costs"
+   ]
+  },
+  "experiments": {
+   "route": "/experiments",
+   "title": "Experiments",
+   "summary": "Compare two completed runs and find the first order where they diverge.",
+   "capabilities": [
+    "Run A and Run B selection",
+    "Equity comparison",
+    "First divergent order with event evidence",
+    "Synchronized event timelines",
+    "Changed settings and metrics",
+    "Controlled rerun with a different latency"
+   ]
+  },
+  "optimization": {
+   "route": "/optimization",
+   "title": "Optimization",
+   "summary": "Search strategy parameters with chronological validation and a final holdout.",
+   "capabilities": [
+    "Grid or Bayesian (TPE) search",
+    "Expanding-window validation folds",
+    "Final holdout for the winning trial only",
+    "Requires the Temporal and Ray optimization worker"
+   ]
+  },
+  "replay": {
+   "route": "/replay",
+   "title": "Replay",
+   "summary": "Step through every recorded event of a run in simulated time.",
+   "capabilities": [
+    "Play, pause, step and scrub the simulated clock",
+    "Price chart up to the selected event",
+    "Top of book and pending arrivals",
+    "Event inspector and filtered event history"
+   ]
+  },
+  "exchange": {
+   "route": "/exchange",
+   "title": "Exchange",
+   "summary": "The simulated venue: top of book, depth view, fills and an isolated paper ticket.",
+   "capabilities": [
+    "Recorded best bid and ask with sizes",
+    "Depth, price and trades views",
+    "Recent simulated fills",
+    "Paper ticket that never changes the run"
+   ]
+  },
+  "orders": {
+   "route": "/orders",
+   "title": "Orders",
+   "summary": "Every order in the run with its full lifecycle and fills.",
+   "capabilities": [
+    "Order blotter with status filter",
+    "Lifecycle timestamps that open the replay",
+    "Fills with price and fee"
+   ]
+  },
+  "portfolio": {
+   "route": "/portfolio",
+   "title": "Portfolio",
+   "summary": "Cash, equity, positions and transactions produced by simulated fills.",
+   "capabilities": [
+    "Balance snapshots through the run",
+    "Equity curve by period",
+    "Final allocation",
+    "Positions with average cost and unrealized P&L",
+    "Transactions"
+   ]
+  },
+  "risk": {
+   "route": "/risk",
+   "title": "Risk Center",
+   "summary": "Configured limits, peak observed values, the risk audit and the emergency-stop rerun.",
+   "capabilities": [
+    "Limit utilization",
+    "Recorded risk rejections and stops",
+    "Emergency stop as a historical rerun"
+   ]
+  },
+  "ml-research": {
+   "route": "/ml-research",
+   "title": "ML Research",
+   "summary": "Train XGBoost models on your datasets and review their evaluation evidence.",
+   "capabilities": [
+    "Model registry",
+    "Training on a dataset, symbols and window",
+    "Chronological 60/20/20 split with purged boundaries",
+    "Metrics by split, calibration, importance, prediction distribution, drift"
+   ]
+  },
+  "ai-research": {
+   "route": "/ai-research",
+   "title": "AI Research",
+   "summary": "Ask Claude about your own runs, orders, datasets and models.",
+   "capabilities": [
+    "Read-only, owner-scoped tools",
+    "Cited run and model identifiers",
+    "Backtest proposals that run only after approval",
+    "Daily request and per-conversation token limits"
+   ]
+  },
+  "system-health": {
+   "route": "/system-health",
+   "title": "System Health",
+   "summary": "Market-data provider status, storage, recent imports and onboarding telemetry.",
+   "capabilities": [
+    "Provider credential presence and entitlement",
+    "Registered storage",
+    "Recent import jobs and errors",
+    "Aggregated onboarding metrics"
+   ]
+  },
+  "settings": {
+   "route": "/settings",
+   "title": "Settings",
+   "summary": "Provider status, the default import feed and your learning preferences.",
+   "capabilities": [
+    "Default import feed (IEX or SIP)",
+    "Datasets available to your account",
+    "Experience level, welcome screen and onboarding reset"
+   ]
+  },
+  "learn": {
+   "route": "/learn",
+   "title": "Learning Center",
+   "summary": "Every walkthrough, learning path and help topic, with your verified progress.",
+   "capabilities": [
+    "Getting started checklist",
+    "Learning paths",
+    "Resume and restart tutorials",
+    "Searchable help topics",
+    "Ask Copilot"
+   ]
+  },
+  "paper-trading": {
+   "route": null,
+   "title": "Paper Trading",
+   "unavailable": true,
+   "summary": "Not available in this release. Forward paper deployments were removed; /paper-trading redirects to Replay. Use Backtesting and Replay to study strategies on recorded data.",
+   "capabilities": []
+  }
+ },
+ "targets": {
+  "nav-rail": {
+   "page": "*",
+   "label": "Navigation rail"
+  },
+  "context-chip": {
+   "page": "*",
+   "label": "Selected dataset and run"
+  },
+  "command-palette": {
+   "page": "*",
+   "label": "Search (⌘K)"
+  },
+  "paper-badge": {
+   "page": "*",
+   "label": "Paper mode badge"
+  },
+  "copilot-button": {
+   "page": "*",
+   "label": "Copilot button"
+  },
+  "page-heading": {
+   "page": "*",
+   "label": "Page heading"
+  },
+  "run-select": {
+   "page": "*",
+   "label": "Selected run menu"
+  },
+  "home-actions": {
+   "page": "home",
+   "label": "Starting actions"
+  },
+  "home-datasets": {
+   "page": "home",
+   "label": "Your datasets"
+  },
+  "home-runs": {
+   "page": "home",
+   "label": "Your backtests"
+  },
+  "market-dataset-select": {
+   "page": "market-data",
+   "label": "Dataset selector"
+  },
+  "market-chart": {
+   "page": "market-data",
+   "label": "Market chart"
+  },
+  "market-quality": {
+   "page": "market-data",
+   "label": "Dataset and quality"
+  },
+  "market-import": {
+   "page": "market-data",
+   "label": "Alpaca import"
+  },
+  "market-events": {
+   "page": "market-data",
+   "label": "Market events"
+  },
+  "strategy-list": {
+   "page": "strategy-studio",
+   "label": "Strategy list"
+  },
+  "strategy-option-moving_average": {
+   "page": "strategy-studio",
+   "label": "Moving-average crossover"
+  },
+  "strategy-source": {
+   "page": "strategy-studio",
+   "label": "Strategy source"
+  },
+  "strategy-parameters": {
+   "page": "strategy-studio",
+   "label": "Strategy parameters"
+  },
+  "param-quantity": {
+   "page": "strategy-studio",
+   "label": "Quantity parameter"
+  },
+  "strategy-logs": {
+   "page": "strategy-studio",
+   "label": "Strategy logs"
+  },
+  "backtest-config": {
+   "page": "backtesting",
+   "label": "Run configuration"
+  },
+  "backtest-dataset": {
+   "page": "backtesting",
+   "label": "Run dataset"
+  },
+  "backtest-window-size": {
+   "page": "backtesting",
+   "label": "Window size and limit"
+  },
+  "field-latency_ms": {
+   "page": "backtesting",
+   "label": "Latency field"
+  },
+  "backtest-costs": {
+   "page": "backtesting",
+   "label": "Capital, fees and slippage"
+  },
+  "backtest-risk-limits": {
+   "page": "backtesting",
+   "label": "Risk limits"
+  },
+  "run-backtest": {
+   "page": "backtesting",
+   "label": "Run backtest button"
+  },
+  "run-status": {
+   "page": "backtesting",
+   "label": "Run status"
+  },
+  "run-metrics": {
+   "page": "*",
+   "label": "Headline metrics"
+  },
+  "equity-chart": {
+   "page": "analytics",
+   "label": "Equity and benchmark chart"
+  },
+  "drawdown-chart": {
+   "page": "analytics",
+   "label": "Drawdown chart"
+  },
+  "execution-costs": {
+   "page": "analytics",
+   "label": "Execution costs"
+  },
+  "metric-list": {
+   "page": "analytics",
+   "label": "All metrics"
+  },
+  "compare-select": {
+   "page": "experiments",
+   "label": "Run A and Run B"
+  },
+  "first-divergence": {
+   "page": "experiments",
+   "label": "First divergence"
+  },
+  "divergence-evidence": {
+   "page": "experiments",
+   "label": "Divergence evidence"
+  },
+  "comparison-timeline": {
+   "page": "experiments",
+   "label": "Synchronized timelines"
+  },
+  "config-changes": {
+   "page": "experiments",
+   "label": "Changed settings and metrics"
+  },
+  "study-setup": {
+   "page": "optimization",
+   "label": "Study setup"
+  },
+  "study-results": {
+   "page": "optimization",
+   "label": "Study results"
+  },
+  "replay-transport": {
+   "page": "replay",
+   "label": "Playback controls"
+  },
+  "replay-timeline": {
+   "page": "*",
+   "label": "Timeline"
+  },
+  "replay-chart": {
+   "page": "replay",
+   "label": "Replay price chart"
+  },
+  "order-book": {
+   "page": "*",
+   "label": "Top of book"
+  },
+  "pending-arrivals": {
+   "page": "*",
+   "label": "Pending arrivals"
+  },
+  "event-inspector": {
+   "page": "replay",
+   "label": "Selected event"
+  },
+  "event-history": {
+   "page": "*",
+   "label": "Event history"
+  },
+  "market-depth": {
+   "page": "exchange",
+   "label": "Market depth"
+  },
+  "order-blotter": {
+   "page": "orders",
+   "label": "Order blotter"
+  },
+  "order-lifecycle": {
+   "page": "orders",
+   "label": "Order lifecycle"
+  },
+  "portfolio-balances": {
+   "page": "portfolio",
+   "label": "Balances"
+  },
+  "portfolio-equity": {
+   "page": "portfolio",
+   "label": "Portfolio equity"
+  },
+  "portfolio-positions": {
+   "page": "portfolio",
+   "label": "Positions"
+  },
+  "portfolio-transactions": {
+   "page": "portfolio",
+   "label": "Transactions"
+  },
+  "risk-limits": {
+   "page": "risk",
+   "label": "Risk limits"
+  },
+  "risk-audit": {
+   "page": "risk",
+   "label": "Risk audit"
+  },
+  "emergency-stop": {
+   "page": "risk",
+   "label": "Emergency stop rerun"
+  },
+  "model-registry": {
+   "page": "ml-research",
+   "label": "Model registry"
+  },
+  "model-train": {
+   "page": "ml-research",
+   "label": "Train a model"
+  },
+  "assistant-panel": {
+   "page": "ai-research",
+   "label": "AI Research"
+  },
+  "assistant-input": {
+   "page": "ai-research",
+   "label": "Question box"
+  },
+  "provider-health": {
+   "page": "*",
+   "label": "Provider status"
+  },
+  "onboarding-metrics": {
+   "page": "system-health",
+   "label": "Onboarding metrics"
+  },
+  "learning-preferences": {
+   "page": "settings",
+   "label": "Learning preferences"
+  },
+  "learn-checklist": {
+   "page": "learn",
+   "label": "Getting started checklist"
+  },
+  "learn-paths": {
+   "page": "learn",
+   "label": "Learning paths"
+  },
+  "learn-search": {
+   "page": "learn",
+   "label": "Help search"
+  }
+ },
+ "paths": [
+  {
+   "id": "getting-started",
+   "title": "Getting Started",
+   "tours": [
+    "first-experiment",
+    "tour-home",
+    "tour-market-data",
+    "tour-strategy-studio",
+    "tour-backtesting"
+   ]
+  },
+  {
+   "id": "execution",
+   "title": "Execution & Trading Infrastructure",
+   "tours": [
+    "tour-replay",
+    "tour-exchange",
+    "tour-orders",
+    "tour-portfolio",
+    "tour-risk"
+   ]
+  },
+  {
+   "id": "quant",
+   "title": "Quantitative Research",
+   "tours": [
+    "tour-analytics",
+    "tour-experiments",
+    "tour-optimization"
+   ]
+  },
+  {
+   "id": "intelligence",
+   "title": "Advanced Intelligence",
+   "tours": [
+    "tour-ml-research",
+    "tour-ai-research"
+   ]
+  },
+  {
+   "id": "operations",
+   "title": "Operations",
+   "tours": [
+    "tour-system-health",
+    "tour-settings"
+   ],
+   "unavailable": [
+    "paper-trading"
+   ]
+  }
+ ],
+ "levels": {
+  "beginner": {
+   "title": "Beginner",
+   "description": "New to algorithmic trading",
+   "recommended": [
+    "quick-tour",
+    "first-experiment",
+    "tour-market-data",
+    "tour-analytics",
+    "tour-replay"
+   ]
+  },
+  "developer": {
+   "title": "Developer",
+   "description": "Familiar with software engineering",
+   "recommended": [
+    "first-experiment",
+    "tour-backtesting",
+    "tour-replay",
+    "tour-system-health",
+    "tour-orders"
+   ]
+  },
+  "quant": {
+   "title": "Quantitative researcher",
+   "description": "Familiar with trading and backtesting",
+   "recommended": [
+    "first-experiment",
+    "tour-experiments",
+    "tour-optimization",
+    "tour-analytics",
+    "tour-exchange"
+   ]
+  },
+  "ml": {
+   "title": "AI/ML engineer",
+   "description": "Interested in the research infrastructure",
+   "recommended": [
+    "first-experiment",
+    "tour-ml-research",
+    "tour-ai-research",
+    "tour-optimization",
+    "tour-experiments"
+   ]
+  }
+ },
+ "checklist": [
+  {
+   "id": "tutorial-dataset",
+   "title": "Create the tutorial dataset",
+   "step": "first-experiment/select-dataset"
+  },
+  {
+   "id": "first-run",
+   "title": "Run your first backtest",
+   "step": "first-experiment/wait-run"
+  },
+  {
+   "id": "replay-fill",
+   "title": "Inspect a simulated fill in Replay",
+   "step": "first-experiment/inspect-fill"
+  },
+  {
+   "id": "second-run",
+   "title": "Run a controlled second experiment",
+   "step": "first-experiment/second-run"
+  },
+  {
+   "id": "compare",
+   "title": "Compare two experiments",
+   "step": "first-experiment/compare"
+  }
+ ],
+ "tours": [
+  {
+   "id": "quick-tour",
+   "version": 1,
+   "title": "Quick tour",
+   "minutes": 3,
+   "kind": "overview",
+   "summary": "A short pass over the workspace: where things are and how a research session flows.",
+   "steps": [
+    {
+     "id": "nav",
+     "route": "/",
+     "target": "nav-rail",
+     "placement": "right",
+     "title": "Navigation",
+     "plain": "Every page lives here, grouped as Research, Execution, Account, Intelligence and System.",
+     "technical": "Pages are plain routes; the selected dataset, run and model travel in the URL query, so links and reloads reopen the same records."
+    },
+    {
+     "id": "context",
+     "route": "/",
+     "target": "context-chip",
+     "placement": "bottom",
+     "title": "Your current selection",
+     "plain": "This shows the dataset and run you are looking at. It follows you from page to page.",
+     "technical": "The chip reflects ?dataset=&run=&model= in the URL; nothing about the selection is kept in browser storage."
+    },
+    {
+     "id": "home",
+     "route": "/",
+     "target": "home-actions",
+     "placement": "bottom",
+     "title": "Start here",
+     "plain": "A session starts with market data, then a backtest. Home lists everything you have made so far.",
+     "technical": "Home lists only records owned by your account; other accounts receive 404 for them."
+    },
+    {
+     "id": "data",
+     "route": "/market-data",
+     "target": "page-heading",
+     "placement": "bottom",
+     "title": "Market data",
+     "plain": "Market Data shows recorded prices, quotes and trades, and where they came from.",
+     "technical": "Datasets are immutable Parquet files with provenance and quality counters. Synthetic datasets are labelled wherever they appear."
+    },
+    {
+     "id": "strategy",
+     "route": "/strategy-studio",
+     "target": "strategy-list",
+     "placement": "right",
+     "title": "Strategies",
+     "plain": "Pick one of the built-in strategies and set its parameters.",
+     "technical": "Strategies are trusted, versioned Python; arbitrary user code is not executed."
+    },
+    {
+     "id": "backtest",
+     "route": "/backtesting",
+     "target": "backtest-config",
+     "placement": "right",
+     "title": "Backtests",
+     "plain": "A backtest replays history and simulates how your orders would have been filled.",
+     "technical": "Runs pin every setting, replay events in deterministic order and execute against recorded top-of-book liquidity."
+    },
+    {
+     "id": "replay",
+     "route": "/replay",
+     "target": "page-heading",
+     "placement": "bottom",
+     "title": "Replay and execution",
+     "plain": "Replay, Exchange and Orders let you inspect every decision, order and fill of a run.",
+     "technical": "Views page through the run's Parquet event log, so large runs stay responsive."
+    },
+    {
+     "id": "experiments",
+     "route": "/experiments",
+     "target": "page-heading",
+     "placement": "bottom",
+     "title": "Experiments",
+     "plain": "Compare two runs to see exactly where and why their results differ.",
+     "technical": "Runs on the same dataset are aligned by dataset sequence to find the first divergent order, with its event evidence."
+    },
+    {
+     "id": "help",
+     "route": "/learn",
+     "target": "copilot-button",
+     "placement": "bottom",
+     "title": "Help is always here",
+     "plain": "Open Copilot for questions on any page, and the Learning Center for every walkthrough. Next, try Your First Trading Experiment.",
+     "technical": "Copilot answers from the product registry and documentation, and can only navigate, highlight or start registered tours."
+    }
+   ]
+  },
+  {
+   "id": "first-experiment",
+   "version": 1,
+   "title": "Your First Trading Experiment",
+   "minutes": 12,
+   "kind": "flagship",
+   "summary": "Run a backtest on a labelled synthetic tutorial scenario, inspect its fill, rerun it with 250 ms latency and compare the two.",
+   "steps": [
+    {
+     "id": "workspace",
+     "route": "/",
+     "target": "nav-rail",
+     "placement": "right",
+     "title": "The workspace",
+     "plain": "Market Replay Lab is a flight simulator for trading systems: you replay recorded markets and see how simulated orders would have filled. Nothing here trades real money.",
+     "technical": "Research pages on the left feed execution views; every record is owned by your account and identified in the URL."
+    },
+    {
+     "id": "select-dataset",
+     "route": "/market-data",
+     "target": "page-heading",
+     "placement": "bottom",
+     "kind": "task",
+     "action": "create_tutorial_dataset",
+     "title": "Create the tutorial dataset",
+     "plain": "Use the button below to add the tutorial dataset to your account. It is a small synthetic scenario, labelled synthetic, built for this lesson.",
+     "technical": "Symbol TUTOR, 40 one-minute bars. At the first upward crossover the ask is $50.00 for 100 shares; 100 ms later only 40 shares remain; at 400 ms the ask moves to $51.00.",
+     "complete": {
+      "kind": "tutorial_dataset"
+     }
+    },
+    {
+     "id": "inspect-prices",
+     "route": "/market-data",
+     "target": "market-chart",
+     "placement": "left",
+     "title": "Historical prices and quotes",
+     "plain": "These candles are the tutorial prices: flat for 20 minutes, then rising. The badge shows the dataset is synthetic.",
+     "technical": "The explorer reads bars, quotes and trades from the dataset's Parquet file; quality counters sit below the chart.",
+     "prerequisite": {
+      "kind": "tutorial_dataset"
+     },
+     "fallback": "The chart appears once the tutorial dataset is selected."
+    },
+    {
+     "id": "select-strategy",
+     "route": "/strategy-studio",
+     "target": "strategy-option-moving_average",
+     "placement": "right",
+     "kind": "task",
+     "title": "Select a built-in strategy",
+     "plain": "Select Moving-average crossover. It buys when the short-term average price rises above the long-term average.",
+     "technical": "Signal = sign(short mean × long − long sum × short); a buy needs a flat position and a prior non-positive signal.",
+     "complete": {
+      "kind": "pressed",
+      "target": "strategy-option-moving_average"
+     }
+    },
+    {
+     "id": "parameters",
+     "route": "/strategy-studio",
+     "target": "param-quantity",
+     "placement": "left",
+     "kind": "task",
+     "title": "Set the order size",
+     "plain": "Set Quantity to 100. Each buy will ask for 100 shares. Leave the other parameters at their defaults.",
+     "technical": "Parameters are validated against the catalog limits before a run can be configured; the defaults give a single entry signal on the tutorial data.",
+     "complete": {
+      "kind": "value",
+      "target": "param-quantity",
+      "equals": 100
+     }
+    },
+    {
+     "id": "configure",
+     "route": "/backtesting",
+     "target": "backtest-config",
+     "placement": "right",
+     "kind": "task",
+     "title": "Configure the backtest",
+     "plain": "Check that the run dataset is the tutorial dataset (TUTOR) and that Latency is 0 ms. The line under the dates shows how many market events the run will replay.",
+     "technical": "The window size and per-run limit are counted server-side before submission. Slippage stays 0 so the limit price equals the ask.",
+     "complete": {
+      "kind": "value",
+      "target": "field-latency_ms",
+      "equals": 0
+     },
+     "prerequisite": {
+      "kind": "tutorial_dataset"
+     },
+     "fallback": "Select the tutorial dataset in Run dataset."
+    },
+    {
+     "id": "submit",
+     "route": "/backtesting",
+     "target": "run-backtest",
+     "placement": "top",
+     "kind": "workflow",
+     "title": "Submit the backtest",
+     "plain": "Click Run backtest. The run is queued and the worker replays the tutorial market.",
+     "technical": "POST /api/v1/backtests returns 202; the run ID is added to the URL.",
+     "complete": {
+      "kind": "run",
+      "status": "exists",
+      "tutorial": true,
+      "latency_ms": 0
+     }
+    },
+    {
+     "id": "wait-run",
+     "route": "/backtesting",
+     "target": "run-status",
+     "placement": "left",
+     "kind": "workflow",
+     "title": "Wait for the result",
+     "plain": "The status changes from queued to completed. This step finishes when the stored result is ready.",
+     "technical": "Completion is read back from GET /api/v1/backtests/{id}, not from the button click.",
+     "complete": {
+      "kind": "run",
+      "status": "completed",
+      "tutorial": true,
+      "latency_ms": 0
+     }
+    },
+    {
+     "id": "metrics",
+     "route": "/backtesting",
+     "target": "run-metrics",
+     "placement": "bottom",
+     "title": "Performance metrics",
+     "plain": "Fill rate is the share of requested shares that were bought or sold. With no latency, all 100 shares filled.",
+     "technical": "Fill rate = filled shares ÷ requested shares over accepted orders. Metrics needing more observations, such as Sharpe on one day, show Unavailable.",
+     "prerequisite": {
+      "kind": "run_completed"
+     }
+    },
+    {
+     "id": "open-replay",
+     "route": "/replay",
+     "target": "replay-transport",
+     "placement": "bottom",
+     "title": "Open the market replay",
+     "plain": "Replay steps through every recorded event of your run in simulated time. Use Step, Play or drag the timeline.",
+     "technical": "Events are ordered by time, priority and sequence; equal-time quotes precede strategy decisions and arrivals.",
+     "prerequisite": {
+      "kind": "run_completed"
+     }
+    },
+    {
+     "id": "inspect-order",
+     "route": "/replay",
+     "target": "event-history",
+     "placement": "left",
+     "kind": "task",
+     "title": "Inspect order submission and arrival",
+     "plain": "Drag the timeline to the end, set the event filter to Decision or Arrival and click the event's time. The Selected Event panel shows when the order was sent and when it reached the venue. The history lists events up to the selected position.",
+     "technical": "A decision records the intent; the arrival is scheduled at decision time + latency and executes against the quote in force then.",
+     "complete": {
+      "kind": "state",
+      "target": "event-inspector",
+      "in": [
+       "decision",
+       "arrival"
+      ]
+     },
+     "prerequisite": {
+      "kind": "run_completed"
+     }
+    },
+    {
+     "id": "inspect-fill",
+     "route": "/replay",
+     "target": "event-history",
+     "placement": "left",
+     "kind": "task",
+     "title": "Understand the simulated fill",
+     "plain": "Drag the timeline to the end, set the filter to Fill and select it. 100 shares filled at $50.00 because 100 shares were offered when the order arrived.",
+     "technical": "IOC limit order at the ask + slippage; it consumes available ask size and cancels any remainder.",
+     "complete": {
+      "kind": "state",
+      "target": "event-inspector",
+      "in": [
+       "fill"
+      ]
+     },
+     "prerequisite": {
+      "kind": "run_completed"
+     }
+    },
+    {
+     "id": "portfolio",
+     "route": "/portfolio",
+     "target": "portfolio-positions",
+     "placement": "top",
+     "title": "Portfolio changes",
+     "plain": "The fill moved $5,000 of cash into a 100-share TUTOR position, marked at later prices.",
+     "technical": "Cash, basis and positions use integer cents and whole shares; buy fees enter cost basis.",
+     "prerequisite": {
+      "kind": "run_completed"
+     }
+    },
+    {
+     "id": "second-run",
+     "route": "/backtesting",
+     "target": "field-latency_ms",
+     "placement": "right",
+     "kind": "workflow",
+     "title": "A second experiment with latency",
+     "plain": "Change only Latency to 250 ms and run the backtest again. Wait until it completes.",
+     "technical": "One changed variable makes this a controlled experiment; the dataset, strategy and parameters are the same.",
+     "complete": {
+      "kind": "tutorial_runs",
+      "latencies": [
+       0,
+       250
+      ]
+     },
+     "prerequisite": {
+      "kind": "tutorial_dataset"
+     },
+     "fallback": "Select the tutorial dataset in Run dataset first."
+    },
+    {
+     "id": "compare",
+     "route": "/experiments",
+     "target": "compare-select",
+     "placement": "bottom",
+     "kind": "task",
+     "title": "Compare both experiments",
+     "plain": "Choose the 0 ms run as Run A and the 250 ms run as Run B, then click Compare completed runs.",
+     "technical": "Comparison aligns the runs by dataset sequence and reports changed settings, metric deltas and the first divergent order.",
+     "complete": {
+      "kind": "visible",
+      "target": "first-divergence"
+     }
+    },
+    {
+     "id": "divergence",
+     "route": "/experiments",
+     "target": "first-divergence",
+     "placement": "top",
+     "kind": "task",
+     "title": "Inspect the first divergent event",
+     "plain": "Click Inspect divergence evidence. Run A filled 100 shares; Run B arrived 250 ms later, when only 40 shares were left.",
+     "technical": "Evidence shows each run's quote in force at arrival: 100 shares at 0 ms, 40 shares after the 100 ms quote update.",
+     "complete": {
+      "kind": "visible",
+      "target": "divergence-evidence"
+     }
+    },
+    {
+     "id": "ask-ai",
+     "route": "/ai-research",
+     "target": "assistant-panel",
+     "placement": "bottom",
+     "kind": "task",
+     "optional": true,
+     "title": "Ask AI Research to explain it",
+     "plain": "Start a conversation and ask: \"Why did my two TUTOR runs fill different quantities?\" Claude reads your runs and cites them. This uses your AI allowance; you can skip it.",
+     "technical": "AI Research uses read-only, owner-scoped tools such as compare_runs and get_events; it cannot place orders.",
+     "complete": {
+      "kind": "assistant_question"
+     },
+     "prerequisite": {
+      "kind": "ai_configured"
+     },
+     "fallback": "AI Research is not configured on this deployment. The answer: the 250 ms order arrived after liquidity fell from 100 to 40 shares, so only 40 filled."
+    }
+   ]
+  },
+  {
+   "id": "tour-home",
+   "version": 1,
+   "title": "Workspace overview",
+   "minutes": 2,
+   "page": "home",
+   "summary": "Navigation, your records and the starting actions.",
+   "steps": [
+    {
+     "id": "nav",
+     "route": "/",
+     "target": "nav-rail",
+     "placement": "right",
+     "title": "Navigation",
+     "plain": "Pages are grouped by stage of research. Press ⌘B to collapse the rail.",
+     "technical": "Every link keeps the selected dataset, run and model in its query string."
+    },
+    {
+     "id": "search",
+     "route": "/",
+     "target": "command-palette",
+     "placement": "bottom",
+     "title": "Search everything",
+     "plain": "Press ⌘K to search pages, datasets and runs.",
+     "technical": "The palette lists only your account's records."
+    },
+    {
+     "id": "datasets",
+     "route": "/",
+     "target": "home-datasets",
+     "placement": "top",
+     "title": "Your datasets",
+     "plain": "Each dataset shows its instruments, source, UTC coverage and size.",
+     "technical": "Source is the provider and feed for imports, or synthetic for test and tutorial data.",
+     "fallback": "Datasets appear here once you import or create one."
+    },
+    {
+     "id": "runs",
+     "route": "/",
+     "target": "home-runs",
+     "placement": "top",
+     "title": "Your backtests",
+     "plain": "Recent runs with strategy, latency and status. Click one to open its report.",
+     "technical": "Status moves queued → running → completed, failed or cancelled; the worker survives restarts.",
+     "fallback": "Runs appear here once you submit a backtest."
+    },
+    {
+     "id": "paper",
+     "route": "/",
+     "target": "paper-badge",
+     "placement": "bottom",
+     "title": "Paper only",
+     "plain": "Every fill is simulated. The application never sends real orders.",
+     "technical": "The market-data adapter only reads data; there is no order-entry connection to any broker."
+    }
+   ]
+  },
+  {
+   "id": "tour-market-data",
+   "version": 1,
+   "title": "Market Data Explorer",
+   "minutes": 3,
+   "page": "market-data",
+   "summary": "Datasets, charts, quality and provenance, and how to choose a dataset.",
+   "steps": [
+    {
+     "id": "select",
+     "route": "/market-data",
+     "target": "market-dataset-select",
+     "placement": "bottom",
+     "title": "Choose a dataset and range",
+     "plain": "Pick a dataset and a UTC time range to inspect.",
+     "technical": "Ranges are UTC; bars enter replay at interval end.",
+     "fallback": "No dataset yet. Create the tutorial dataset from Your First Trading Experiment, or import Alpaca history below."
+    },
+    {
+     "id": "chart",
+     "route": "/market-data",
+     "target": "market-chart",
+     "placement": "left",
+     "title": "Candles, volume and ticks",
+     "plain": "Candles show price over time. Tick playback replays individual quotes and trades.",
+     "technical": "Charts read bars at the chosen interval; tick playback shows up to 3,000 recorded ticks.",
+     "fallback": "The chart appears once a dataset is selected."
+    },
+    {
+     "id": "quality",
+     "route": "/market-data",
+     "target": "market-quality",
+     "placement": "top",
+     "title": "Provenance and quality",
+     "plain": "Check where data came from and whether it has gaps, duplicates or invalid rows before trusting a backtest on it.",
+     "technical": "Historical (Alpaca import), live capture segments and synthetic data are labelled in provenance. Delayed or real-time feeds are not offered for trading.",
+     "fallback": "Quality appears once a dataset is selected."
+    },
+    {
+     "id": "import",
+     "route": "/market-data",
+     "target": "market-import",
+     "placement": "top",
+     "title": "Import real history",
+     "plain": "Import Alpaca bars, quotes and trades for chosen symbols and dates. Imports use your provider allowance.",
+     "technical": "Durable, resumable jobs with page budgets (MARKET_IMPORT_MAX_DAYS, MARKET_IMPORT_MAX_PAGES). Quotes before 3 Nov 2025 are blocked pending round-lot metadata."
+    }
+   ]
+  },
+  {
+   "id": "tour-strategy-studio",
+   "version": 1,
+   "title": "Strategy Studio",
+   "minutes": 2,
+   "page": "strategy-studio",
+   "summary": "Built-in strategies, their source, parameters and recorded decisions.",
+   "steps": [
+    {
+     "id": "list",
+     "route": "/strategy-studio",
+     "target": "strategy-list",
+     "placement": "right",
+     "title": "Strategy templates",
+     "plain": "Four strategies: moving-average crossover, momentum, mean reversion and an ML signal driven by a trained model.",
+     "technical": "Strategies are versioned; a run pins the strategy ID and version it used."
+    },
+    {
+     "id": "source",
+     "route": "/strategy-studio",
+     "target": "strategy-source",
+     "placement": "left",
+     "title": "Python definition",
+     "plain": "Read exactly how the strategy decides to buy or sell.",
+     "technical": "This is the trusted source executed by the engine. Editing and running custom code is not supported."
+    },
+    {
+     "id": "params",
+     "route": "/strategy-studio",
+     "target": "strategy-parameters",
+     "placement": "left",
+     "title": "Parameters and validation",
+     "plain": "Set windows, threshold and order size. Invalid values are explained before you can continue.",
+     "technical": "Limits come from the API's catalog; the backend validates again on submission."
+    },
+    {
+     "id": "logs",
+     "route": "/strategy-studio",
+     "target": "strategy-logs",
+     "placement": "top",
+     "title": "Trading signals",
+     "plain": "Choose a completed run of this strategy to see each decision and risk event it recorded.",
+     "technical": "Read from the run's event log: kinds decision and risk."
+    }
+   ]
+  },
+  {
+   "id": "tour-backtesting",
+   "version": 1,
+   "title": "Backtesting",
+   "minutes": 3,
+   "page": "backtesting",
+   "summary": "Configure, run and reproduce a historical simulation.",
+   "steps": [
+    {
+     "id": "dataset",
+     "route": "/backtesting",
+     "target": "backtest-dataset",
+     "placement": "right",
+     "title": "Dataset and window",
+     "plain": "Choose the dataset, instruments and UTC window to replay.",
+     "technical": "The run pins the dataset ID, so it can be reproduced exactly.",
+     "fallback": "Create or import a dataset first."
+    },
+    {
+     "id": "size",
+     "route": "/backtesting",
+     "target": "backtest-window-size",
+     "placement": "right",
+     "title": "Size before you submit",
+     "plain": "The number of market events is counted before you run, with the per-run limit.",
+     "technical": "Runs replay up to MARKET_MAX_RUN_EVENTS events in batches and write a Parquet event log.",
+     "fallback": "Select a dataset first."
+    },
+    {
+     "id": "costs",
+     "route": "/backtesting",
+     "target": "backtest-costs",
+     "placement": "right",
+     "title": "Capital, latency, fees, slippage",
+     "plain": "Latency delays when orders reach the market. Fees and slippage are charged per share.",
+     "technical": "Orders are IOC limits at the ask + slippage (buy) or bid − slippage (sell); fees are fixed cents per share.",
+     "fallback": "Select a dataset first."
+    },
+    {
+     "id": "risk",
+     "route": "/backtesting",
+     "target": "backtest-risk-limits",
+     "placement": "right",
+     "title": "Risk configuration",
+     "plain": "Limits on order size, position, exposure, daily loss, drawdown and quote age protect the simulated account.",
+     "technical": "Breaching daily loss or drawdown stops the run's trading; stale quotes reject new orders and arrivals.",
+     "fallback": "Select a dataset first."
+    },
+    {
+     "id": "run",
+     "route": "/backtesting",
+     "target": "run-backtest",
+     "placement": "top",
+     "title": "Run and reproduce",
+     "plain": "Run the backtest. To reproduce it later, open the run; its settings are stored with it.",
+     "technical": "An Idempotency-Key replays the same submission; Experiments can rerun a copied configuration with one change.",
+     "fallback": "Select a dataset first."
+    }
+   ]
+  },
+  {
+   "id": "tour-analytics",
+   "version": 1,
+   "title": "Analytics",
+   "minutes": 2,
+   "page": "analytics",
+   "summary": "Equity, returns, drawdown, Sharpe, fills and costs, and why some metrics are unavailable.",
+   "steps": [
+    {
+     "id": "pick",
+     "route": "/analytics",
+     "target": "run-select",
+     "placement": "bottom",
+     "title": "Pick a completed run",
+     "plain": "Analytics describes one completed run. Choose it here.",
+     "technical": "The run ID is carried in the URL."
+    },
+    {
+     "id": "headline",
+     "route": "/analytics",
+     "target": "run-metrics",
+     "placement": "bottom",
+     "title": "Headline metrics",
+     "plain": "Return, maximum drawdown, Sharpe, fill rate and fees.",
+     "technical": "Sharpe needs 20 daily return intervals; with fewer it shows Unavailable rather than a guess.",
+     "prerequisite": {
+      "kind": "run_completed"
+     }
+    },
+    {
+     "id": "equity",
+     "route": "/analytics",
+     "target": "equity-chart",
+     "placement": "top",
+     "title": "Equity curve",
+     "plain": "Account value over time, against the benchmark instrument if you chose one.",
+     "technical": "Bucketed to at most 20,000 points; each bucket keeps its drawdown and never crosses a UTC day.",
+     "prerequisite": {
+      "kind": "run_completed"
+     }
+    },
+    {
+     "id": "costs",
+     "route": "/analytics",
+     "target": "execution-costs",
+     "placement": "top",
+     "title": "Execution costs",
+     "plain": "What fees and slippage cost you, and how long fills took after the decision.",
+     "technical": "Mean execution latency is measured per fill from submission to execution.",
+     "prerequisite": {
+      "kind": "run_completed"
+     }
+    },
+    {
+     "id": "all",
+     "route": "/analytics",
+     "target": "metric-list",
+     "placement": "top",
+     "title": "Every metric",
+     "plain": "Realized results, win rate, profit factor, turnover and execution rates.",
+     "technical": "Win rate and profit factor use realized P&L from sells; unrealized P&L is in Portfolio.",
+     "prerequisite": {
+      "kind": "run_completed"
+     }
+    }
+   ]
+  },
+  {
+   "id": "tour-experiments",
+   "version": 1,
+   "title": "Experiments",
+   "minutes": 3,
+   "page": "experiments",
+   "summary": "Compare two runs that differ by one variable and read the event-level evidence.",
+   "steps": [
+    {
+     "id": "select",
+     "route": "/experiments",
+     "target": "compare-select",
+     "placement": "bottom",
+     "title": "Choose two runs",
+     "plain": "Pick Run A and Run B. A good comparison changes only one setting.",
+     "technical": "Sequence alignment needs both runs on the same dataset version; otherwise only settings and metrics are compared.",
+     "fallback": "Complete two backtests first."
+    },
+    {
+     "id": "divergence",
+     "route": "/experiments",
+     "target": "first-divergence",
+     "placement": "top",
+     "title": "First divergence",
+     "plain": "The first order whose outcome differs between the runs.",
+     "technical": "Orders are matched by the dataset sequence of the decision that created them.",
+     "fallback": "Load a comparison to see this."
+    },
+    {
+     "id": "timeline",
+     "route": "/experiments",
+     "target": "comparison-timeline",
+     "placement": "top",
+     "title": "Synchronized timelines",
+     "plain": "Scrub both runs to the same moment and read what each recorded.",
+     "technical": "Each side reads its event log up to the selected time.",
+     "fallback": "Load a comparison to see this."
+    },
+    {
+     "id": "changes",
+     "route": "/experiments",
+     "target": "config-changes",
+     "placement": "top",
+     "title": "What changed",
+     "plain": "Settings that differ and how every metric moved. You can rerun Run A with a new latency.",
+     "technical": "The controlled rerun copies Run A's configuration and changes latency only.",
+     "fallback": "Load a comparison to see this."
+    }
+   ]
+  },
+  {
+   "id": "tour-optimization",
+   "version": 1,
+   "title": "Optimization",
+   "minutes": 3,
+   "page": "optimization",
+   "summary": "Parameter search with chronological validation, and the risk of overfitting.",
+   "steps": [
+    {
+     "id": "setup",
+     "route": "/optimization",
+     "target": "study-setup",
+     "placement": "right",
+     "title": "Study setup",
+     "plain": "Start from a completed backtest, then list candidate values to try. Choose grid search or Bayesian search and an objective.",
+     "technical": "Grid evaluates every combination; TPE proposes candidates from earlier batches. Worker slots set parallelism on the Ray worker."
+    },
+    {
+     "id": "validation",
+     "route": "/optimization",
+     "target": "study-setup",
+     "placement": "right",
+     "title": "Chronological validation",
+     "plain": "Each candidate is tested on later data than it learned from, then the winner is checked once on a final period no trial has seen.",
+     "technical": "Expanding-window folds with fresh capital per fold; the final chronological window scores only the winning trial."
+    },
+    {
+     "id": "results",
+     "route": "/optimization",
+     "target": "study-results",
+     "placement": "left",
+     "title": "Results and overfitting",
+     "plain": "If the winner does much worse on the holdout than in validation, the search probably fit noise.",
+     "technical": "Trying many candidates inflates the best validation score; trust the holdout, and prefer stable regions over single peaks. Studies need the Temporal and Ray worker running."
+    }
+   ]
+  },
+  {
+   "id": "tour-replay",
+   "version": 1,
+   "title": "Market Replay",
+   "minutes": 3,
+   "page": "replay",
+   "summary": "The simulated clock, playback, event ordering and inspecting one event.",
+   "steps": [
+    {
+     "id": "run",
+     "route": "/replay",
+     "target": "run-select",
+     "placement": "bottom",
+     "title": "Pick a run",
+     "plain": "Replay shows one completed run.",
+     "technical": "The run ID is in the URL."
+    },
+    {
+     "id": "transport",
+     "route": "/replay",
+     "target": "replay-transport",
+     "placement": "bottom",
+     "title": "The simulated clock",
+     "plain": "Play, pause, step or reset. Sim time shows the timestamp of the selected event.",
+     "technical": "Simulated time jumps from event to event; no real-time waiting.",
+     "prerequisite": {
+      "kind": "run_completed"
+     }
+    },
+    {
+     "id": "timeline",
+     "route": "/replay",
+     "target": "replay-timeline",
+     "placement": "bottom",
+     "title": "Scrub the timeline",
+     "plain": "Drag to any point in the run.",
+     "technical": "The window of events around the cursor is fetched page by page.",
+     "prerequisite": {
+      "kind": "run_completed"
+     }
+    },
+    {
+     "id": "book",
+     "route": "/replay",
+     "target": "order-book",
+     "placement": "right",
+     "title": "Market state",
+     "plain": "The best bid and ask at that moment, and orders still travelling to the venue.",
+     "technical": "Pending arrivals are orders whose latest state is in_transit at the selected time.",
+     "prerequisite": {
+      "kind": "run_completed"
+     }
+    },
+    {
+     "id": "inspect",
+     "route": "/replay",
+     "target": "event-history",
+     "placement": "left",
+     "kind": "task",
+     "title": "Inspect an event at a timestamp",
+     "plain": "Click any time in the event history. The Selected Event panel shows every recorded field.",
+     "technical": "Kinds: quote, trade, bar, decision, arrival, fill, risk, kill_switch.",
+     "complete": {
+      "kind": "state",
+      "target": "event-inspector",
+      "in": [
+       "quote",
+       "trade",
+       "bar",
+       "decision",
+       "arrival",
+       "fill",
+       "risk"
+      ]
+     },
+     "prerequisite": {
+      "kind": "run_completed"
+     }
+    }
+   ]
+  },
+  {
+   "id": "tour-exchange",
+   "version": 1,
+   "title": "Simulated Exchange",
+   "minutes": 2,
+   "page": "exchange",
+   "summary": "Observed quotes versus simulated execution, and the limits of top-of-book data.",
+   "steps": [
+    {
+     "id": "book",
+     "route": "/exchange",
+     "target": "order-book",
+     "placement": "right",
+     "title": "Bid, ask and spread",
+     "plain": "The best price buyers offer (bid), sellers ask, and the gap between them. Sizes show quoted liquidity.",
+     "technical": "These are observed market data from the dataset. Sizes shrink as simulated fills consume them until the next quote.",
+     "prerequisite": {
+      "kind": "run_completed"
+     }
+    },
+    {
+     "id": "depth",
+     "route": "/exchange",
+     "target": "market-depth",
+     "placement": "left",
+     "title": "Why depth is limited",
+     "plain": "Only the best bid and ask are recorded, so orders larger than the quoted size cannot be filled further down the book.",
+     "technical": "Level-1 data has no deeper levels or queue positions; the simulator does not invent them or model market impact.",
+     "prerequisite": {
+      "kind": "run_completed"
+     }
+    },
+    {
+     "id": "fills",
+     "route": "/exchange",
+     "target": "event-history",
+     "placement": "left",
+     "title": "Simulated fills",
+     "plain": "Fills are simulated: they show what would have executed against the recorded quote after latency.",
+     "technical": "Market and IOC limit orders cancel any unfilled remainder at arrival, producing partial fills.",
+     "prerequisite": {
+      "kind": "run_completed"
+     }
+    }
+   ]
+  },
+  {
+   "id": "tour-orders",
+   "version": 1,
+   "title": "Orders",
+   "minutes": 2,
+   "page": "orders",
+   "summary": "Order IDs, quantities, status and a full lifecycle.",
+   "steps": [
+    {
+     "id": "blotter",
+     "route": "/orders",
+     "target": "order-blotter",
+     "placement": "right",
+     "title": "Order blotter",
+     "plain": "Every order: requested and filled shares, limit price and status. Filter by status.",
+     "technical": "Order IDs are symbol:dataset-sequence of the decision; statuses include filled, partially filled, cancelled and rejected.",
+     "prerequisite": {
+      "kind": "run_completed"
+     }
+    },
+    {
+     "id": "lifecycle",
+     "route": "/orders",
+     "target": "order-lifecycle",
+     "placement": "left",
+     "kind": "task",
+     "title": "Inspect a lifecycle",
+     "plain": "Click an order ID. Its states appear in order; click a time to open that moment in Replay.",
+     "technical": "created → risk_pending → in_transit → working → filled / cancelled, or rejected by risk.",
+     "complete": {
+      "kind": "state",
+      "target": "order-lifecycle",
+      "in": [
+       "selected"
+      ]
+     },
+     "prerequisite": {
+      "kind": "run_completed"
+     }
+    }
+   ]
+  },
+  {
+   "id": "tour-portfolio",
+   "version": 1,
+   "title": "Portfolio",
+   "minutes": 2,
+   "page": "portfolio",
+   "summary": "Cash, reserved capital, positions, P&L, fees and transactions.",
+   "steps": [
+    {
+     "id": "balances",
+     "route": "/portfolio",
+     "target": "portfolio-balances",
+     "placement": "bottom",
+     "title": "Balances",
+     "plain": "Cash, reserved cash for orders in flight, equity, realized and unrealized P&L. Drag the snapshot slider to see them at any time.",
+     "technical": "Buying power is cash minus reservations; reservations release when orders fill or cancel.",
+     "prerequisite": {
+      "kind": "run_completed"
+     }
+    },
+    {
+     "id": "equity",
+     "route": "/portfolio",
+     "target": "portfolio-equity",
+     "placement": "top",
+     "title": "Equity over time",
+     "plain": "Account value by period.",
+     "technical": "Positions are marked at trade/bar closes or the quote midpoint.",
+     "prerequisite": {
+      "kind": "run_completed"
+     }
+    },
+    {
+     "id": "positions",
+     "route": "/portfolio",
+     "target": "portfolio-positions",
+     "placement": "top",
+     "title": "Positions",
+     "plain": "Shares held, average cost, latest mark and unrealized P&L.",
+     "technical": "Integer cents and whole shares; buy fees enter cost basis.",
+     "prerequisite": {
+      "kind": "run_completed"
+     }
+    },
+    {
+     "id": "transactions",
+     "route": "/portfolio",
+     "target": "portfolio-transactions",
+     "placement": "top",
+     "title": "How fills change the account",
+     "plain": "Every simulated fill with price and fee. Each one moves cash into or out of a position.",
+     "technical": "Sell fees reduce proceeds; partial sales remove a proportional basis.",
+     "prerequisite": {
+      "kind": "run_completed"
+     }
+    }
+   ]
+  },
+  {
+   "id": "tour-risk",
+   "version": 1,
+   "title": "Risk Center",
+   "minutes": 2,
+   "page": "risk",
+   "summary": "Limits, risk rejections and the emergency stop, without triggering anything.",
+   "steps": [
+    {
+     "id": "limits",
+     "route": "/risk",
+     "target": "risk-limits",
+     "placement": "bottom",
+     "title": "Limits and utilization",
+     "plain": "Each limit with the highest value the run reached. Order, position, exposure, daily loss, drawdown and quote age.",
+     "technical": "Capital checks reserve cash at the limit price before an order is accepted.",
+     "prerequisite": {
+      "kind": "run_completed"
+     }
+    },
+    {
+     "id": "audit",
+     "route": "/risk",
+     "target": "risk-audit",
+     "placement": "top",
+     "title": "Risk rejections",
+     "plain": "Every order risk refused and every stop, with a link to the moment in Replay.",
+     "technical": "Stale quotes (older than Max quote age) reject orders and arrivals.",
+     "prerequisite": {
+      "kind": "run_completed"
+     }
+    },
+    {
+     "id": "stop",
+     "route": "/risk",
+     "target": "emergency-stop",
+     "placement": "bottom",
+     "title": "Emergency stop",
+     "plain": "This would start a new rerun that stops trading at a chosen time. The tour does not press it.",
+     "technical": "The stop is a scheduled event in a copy of the run; it cancels open orders and blocks new ones. The original run is unchanged.",
+     "prerequisite": {
+      "kind": "run_completed"
+     }
+    }
+   ]
+  },
+  {
+   "id": "tour-ml-research",
+   "version": 1,
+   "title": "ML Research",
+   "minutes": 3,
+   "page": "ml-research",
+   "summary": "Features, chronological validation, leakage, models and model-backed strategies.",
+   "steps": [
+    {
+     "id": "train",
+     "route": "/ml-research",
+     "target": "model-train",
+     "placement": "left",
+     "title": "Train a model",
+     "plain": "Pick a dataset, symbols and window. The model learns to predict whether price rises over the next few bars.",
+     "technical": "Eight bar features over a 21-bar lookback; label = forward return over the horizon > 0. Training runs on the API worker.",
+     "fallback": "Create or import a dataset first."
+    },
+    {
+     "id": "registry",
+     "route": "/ml-research",
+     "target": "model-registry",
+     "placement": "bottom",
+     "title": "Model registry",
+     "plain": "Every model with its status. Click one to see its evidence.",
+     "technical": "Artifacts are stored as var/models/<id>.ubj with the evaluation; only completed models can drive a backtest."
+    },
+    {
+     "id": "leakage",
+     "route": "/ml-research",
+     "target": "model-registry",
+     "placement": "bottom",
+     "title": "Validation and leakage",
+     "plain": "Models are tested only on later data they never saw, so the scores are honest.",
+     "technical": "Chronological 60/20/20 split; rows whose label window crosses a split boundary are purged to prevent leakage."
+    },
+    {
+     "id": "trading",
+     "route": "/ml-research",
+     "target": "page-heading",
+     "placement": "bottom",
+     "title": "Model vs trading performance",
+     "plain": "A model that predicts well can still lose money after latency, fees and limited liquidity. Test it with the ML signal strategy.",
+     "technical": "Offline AUC and calibration are separate from the backtest's simulated P&L; compare both before trusting a model."
+    }
+   ]
+  },
+  {
+   "id": "tour-ai-research",
+   "version": 1,
+   "title": "AI Research",
+   "minutes": 2,
+   "page": "ai-research",
+   "summary": "Grounded questions, tools, evidence and approvals.",
+   "steps": [
+    {
+     "id": "panel",
+     "route": "/ai-research",
+     "target": "assistant-panel",
+     "placement": "bottom",
+     "title": "Research with Claude",
+     "plain": "Ask questions about your own runs, orders, datasets and models. Answers cite the records they used.",
+     "technical": "Tools: list_datasets, list_runs, get_run, get_orders, get_events, compare_runs, list_models, get_model, propose_backtest."
+    },
+    {
+     "id": "ask",
+     "route": "/ai-research",
+     "target": "assistant-input",
+     "placement": "top",
+     "title": "Ask grounded questions",
+     "plain": "Name the runs or the effect you see, e.g. \"Compare my last two runs and explain the first divergence.\"",
+     "technical": "Each figure must come from a tool result; tool calls are listed in the conversation.",
+     "prerequisite": {
+      "kind": "ai_configured"
+     },
+     "fallback": "AI Research needs ANTHROPIC_API_KEY in backend/.env and an API restart."
+    },
+    {
+     "id": "approve",
+     "route": "/ai-research",
+     "target": "assistant-panel",
+     "placement": "bottom",
+     "title": "Hypotheses and approval",
+     "plain": "Claude can propose a controlled backtest. Nothing runs until you click Approve and run.",
+     "technical": "Proposals are validated as BacktestConfig and submitted under your account only on approval."
+    }
+   ]
+  },
+  {
+   "id": "tour-system-health",
+   "version": 1,
+   "title": "System Health",
+   "minutes": 2,
+   "page": "system-health",
+   "summary": "Provider status, imports, storage and onboarding telemetry.",
+   "steps": [
+    {
+     "id": "provider",
+     "route": "/system-health",
+     "target": "provider-health",
+     "placement": "bottom",
+     "title": "Provider and imports",
+     "plain": "Whether market-data credentials are configured, how much is stored, and recent import jobs with errors.",
+     "technical": "The page polls every 5 s. Service-level traces and request-latency dashboards are not implemented in this release."
+    },
+    {
+     "id": "metrics",
+     "route": "/system-health",
+     "target": "onboarding-metrics",
+     "placement": "top",
+     "title": "Onboarding metrics",
+     "plain": "Anonymous counts of tour starts, completions and problems.",
+     "technical": "Infrastructure latency here (e.g. Copilot response time) is unrelated to the simulated order latency set in a backtest."
+    }
+   ]
+  },
+  {
+   "id": "tour-settings",
+   "version": 1,
+   "title": "Settings",
+   "minutes": 1,
+   "page": "settings",
+   "summary": "Provider configuration, default feed and learning preferences.",
+   "steps": [
+    {
+     "id": "provider",
+     "route": "/settings",
+     "target": "provider-health",
+     "placement": "bottom",
+     "title": "Provider configuration",
+     "plain": "Credentials are set on the server, never in the browser. Choose the default feed for imports.",
+     "technical": "ALPACA_KEY_ID and ALPACA_SECRET_KEY live in backend/.env; limits such as MARKET_MAX_RUN_EVENTS are server settings."
+    },
+    {
+     "id": "learning",
+     "route": "/settings",
+     "target": "learning-preferences",
+     "placement": "top",
+     "title": "Learning preferences",
+     "plain": "Change your experience level, show the welcome again or reset tutorial progress.",
+     "technical": "Progress is stored per account on the server."
+    }
+   ]
+  }
+ ],
+ "metrics": {
+  "total_return": {
+   "title": "Total return",
+   "plain": "How much the account grew or shrank, as a percentage of starting capital.",
+   "technical": "(final marked equity − initial cash) ÷ initial cash."
+  },
+  "annualized_return": {
+   "title": "Annualized return",
+   "plain": "The return scaled to a yearly rate.",
+   "technical": "Uses 252 periods per year; Unavailable with fewer than 20 daily return intervals."
+  },
+  "max_drawdown": {
+   "title": "Maximum drawdown",
+   "plain": "The largest fall from a previous high in account value. It shows the worst loss you would have sat through.",
+   "technical": "max over time of (peak equity − equity) ÷ peak equity, from the run's equity snapshots."
+  },
+  "sharpe": {
+   "title": "Sharpe ratio",
+   "plain": "Return per unit of ups and downs. Higher means steadier gains.",
+   "technical": "Annualized mean daily return ÷ sample standard deviation, zero risk-free rate, 252 periods; needs 20 daily intervals."
+  },
+  "sortino": {
+   "title": "Sortino ratio",
+   "plain": "Like Sharpe, but only counts downward moves as risk.",
+   "technical": "Annualized mean daily return ÷ root mean square of negative daily returns."
+  },
+  "win_rate": {
+   "title": "Win rate",
+   "plain": "The share of closing trades that made money.",
+   "technical": "Sell orders with positive realized P&L ÷ sell orders with realized P&L."
+  },
+  "profit_factor": {
+   "title": "Profit factor",
+   "plain": "Total gains divided by total losses on closed trades.",
+   "technical": "Sum of positive realized P&L ÷ |sum of negative realized P&L|; Unavailable without losses."
+  },
+  "turnover": {
+   "title": "Turnover",
+   "plain": "How much was traded compared with the account size.",
+   "technical": "Executed notional ÷ average observed equity."
+  },
+  "fill_rate": {
+   "title": "Fill rate",
+   "plain": "The share of requested shares that actually traded.",
+   "technical": "Filled shares ÷ requested shares over accepted orders."
+  },
+  "completion_rate": {
+   "title": "Completion rate",
+   "plain": "The share of accepted orders that filled completely.",
+   "technical": "Orders with status filled ÷ accepted orders."
+  },
+  "rejection_rate": {
+   "title": "Rejection rate",
+   "plain": "The share of order attempts refused, usually by risk checks.",
+   "technical": "(submitted intents − accepted) ÷ submitted intents."
+  },
+  "partial_fill_frequency": {
+   "title": "Partial fill frequency",
+   "plain": "How often an order filled only partly.",
+   "technical": "Accepted orders that had a partial fill ÷ accepted orders."
+  },
+  "mean_execution_latency_ms": {
+   "title": "Mean execution latency",
+   "plain": "Average simulated time from sending an order to its fill.",
+   "technical": "Per fill, execution time − submission time; this is simulated, not infrastructure latency."
+  },
+  "fees_cents": {
+   "title": "Fees",
+   "plain": "Total transaction fees charged.",
+   "technical": "Fixed cents per filled share."
+  },
+  "slippage_cents": {
+   "title": "Slippage",
+   "plain": "Extra cost of paying above the ask (or selling below the bid) to get filled.",
+   "technical": "Configured cents per share × filled shares."
+  },
+  "benchmark_return": {
+   "title": "Benchmark return",
+   "plain": "How the chosen benchmark instrument moved over the run.",
+   "technical": "Mark-to-mark return of the benchmark symbol."
+  },
+  "relative_return": {
+   "title": "Relative return",
+   "plain": "Your return minus the benchmark's.",
+   "technical": "total_return − benchmark_return."
+  },
+  "realized_pnl": {
+   "title": "Realized P&L",
+   "plain": "Profit or loss locked in by selling.",
+   "technical": "Sell proceeds net of fees − removed cost basis."
+  },
+  "unrealized_pnl": {
+   "title": "Unrealized P&L",
+   "plain": "Profit or loss on shares you still hold, at the latest price.",
+   "technical": "shares × mark − remaining cost basis."
+  }
+ },
+ "topics": [
+  {
+   "id": "partial-fill",
+   "title": "Why was my order only partly filled?",
+   "page": "replay",
+   "tour": "first-experiment",
+   "metric": "fill_rate",
+   "keywords": [
+    "partial",
+    "partially",
+    "filled",
+    "fill",
+    "40",
+    "liquidity",
+    "only part"
+   ],
+   "plain": "Your simulated order arrived when fewer shares were offered at an acceptable price than you asked for. The exchange filled what was available and cancelled the rest, because strategy orders are immediate-or-cancel.",
+   "technical": "IOC limit at ask + slippage. Available ask size shrinks with each fill until the next quote. Latency moves the arrival to a later quote."
+  },
+  {
+   "id": "replay-vs-exchange",
+   "title": "What is the difference between Replay and Exchange?",
+   "page": "replay",
+   "tour": "tour-exchange",
+   "keywords": [
+    "replay",
+    "exchange",
+    "difference",
+    "versus",
+    "vs"
+   ],
+   "plain": "Replay walks through everything that happened in a run, event by event. Exchange focuses on the venue: the best bid and ask, depth and the fills against them, plus a paper ticket to try a hypothetical order.",
+   "technical": "Both read the same event log; Exchange filters to fills and adds the depth and paper-ticket views."
+  },
+  {
+   "id": "run-backtest",
+   "title": "How do I run a backtest?",
+   "page": "backtesting",
+   "tour": "tour-backtesting",
+   "keywords": [
+    "run",
+    "backtest",
+    "start",
+    "simulate",
+    "how"
+   ],
+   "plain": "Pick a strategy in Strategy Studio, then in Backtesting choose a dataset, instruments and dates, set costs and limits, and click Run backtest.",
+   "technical": "POST /api/v1/backtests queues the run; the report appears when the worker finishes."
+  },
+  {
+   "id": "compare-runs",
+   "title": "How do I compare two experiments?",
+   "page": "experiments",
+   "tour": "tour-experiments",
+   "keywords": [
+    "compare",
+    "comparison",
+    "two",
+    "experiments",
+    "diverge",
+    "divergence",
+    "divergent",
+    "first divergent",
+    "first order"
+   ],
+   "plain": "Open Experiments, choose Run A and Run B, and click Compare completed runs. Change only one setting between them for a clean comparison.",
+   "technical": "Runs on the same dataset are aligned by sequence to find the first divergent order."
+  },
+  {
+   "id": "real-data",
+   "title": "How do I connect real market data?",
+   "page": "market-data",
+   "tour": "tour-market-data",
+   "keywords": [
+    "real",
+    "alpaca",
+    "connect",
+    "import",
+    "market data",
+    "credentials",
+    "provider"
+   ],
+   "plain": "The server operator adds Alpaca keys to backend/.env and restarts the API. Then open Market Data and use Import Alpaca historical data.",
+   "technical": "Imports are durable jobs with day and page budgets. Live data is only available as an optional read-only capture command; there is no live trading."
+  },
+  {
+   "id": "unavailable-metric",
+   "title": "Why does a metric say Unavailable?",
+   "page": "analytics",
+   "tour": "tour-analytics",
+   "keywords": [
+    "unavailable",
+    "missing",
+    "sharpe",
+    "metric",
+    "why",
+    "blank"
+   ],
+   "plain": "Some metrics need enough data to mean anything. Sharpe and annualized return need at least 20 daily returns, and profit factor needs at least one losing trade.",
+   "technical": "The engine returns null rather than an estimate; the UI shows Unavailable."
+  },
+  {
+   "id": "paper-trading",
+   "title": "Where is Paper Trading?",
+   "page": "paper-trading",
+   "keywords": [
+    "paper trading",
+    "deploy",
+    "deployment",
+    "forward",
+    "live",
+    "paper"
+   ],
+   "plain": "Paper Trading is not available in this release. The application studies strategies on recorded data: use Backtesting, Replay and Exchange instead. The paper ticket in Exchange tries one hypothetical order against a recorded quote.",
+   "technical": "/paper-trading redirects to /replay. No strategy deployment or live order path exists."
+  },
+  {
+   "id": "ai-unavailable",
+   "title": "Why is AI unavailable?",
+   "page": "ai-research",
+   "keywords": [
+    "ai",
+    "claude",
+    "unavailable",
+    "not configured",
+    "copilot",
+    "key"
+   ],
+   "plain": "AI features need an Anthropic API key on the server. Without it, tutorials and these help topics still work.",
+   "technical": "Set ANTHROPIC_API_KEY in backend/.env and restart the API. Daily requests are capped by MARKET_AI_DAILY_REQUESTS."
+  },
+  {
+   "id": "latency",
+   "title": "What does latency do?",
+   "page": "backtesting",
+   "tour": "first-experiment",
+   "keywords": [
+    "latency",
+    "delay",
+    "ms",
+    "milliseconds",
+    "slow"
+   ],
+   "plain": "Latency is how long an order takes to reach the market after the strategy decides. The market may have changed by then.",
+   "technical": "Arrival = decision time + latency_ms; execution uses the quote in force at arrival. On real data, changing latency may or may not change results."
+  },
+  {
+   "id": "where-next",
+   "title": "Where should I go next?",
+   "page": "learn",
+   "keywords": [
+    "next",
+    "where",
+    "start",
+    "begin",
+    "learn",
+    "tutorial"
+   ],
+   "plain": "If you have not yet, run Your First Trading Experiment. Otherwise follow the recommended tutorials in the Learning Center.",
+   "technical": "Recommendations follow your experience level and skip tutorials you have completed."
+  },
+  {
+   "id": "drawdown",
+   "title": "What does maximum drawdown mean?",
+   "page": "analytics",
+   "tour": "tour-analytics",
+   "metric": "max_drawdown",
+   "keywords": [
+    "drawdown",
+    "maximum drawdown",
+    "max drawdown",
+    "loss from peak"
+   ],
+   "plain": "The largest fall from a previous high in account value, as a percentage.",
+   "technical": "Computed from equity snapshots relative to the running peak."
+  },
+  {
+   "id": "stale-quote",
+   "title": "Why was an order rejected for a stale quote?",
+   "page": "risk",
+   "tour": "tour-risk",
+   "keywords": [
+    "stale",
+    "rejected",
+    "rejection",
+    "quote age",
+    "no fresh quote"
+   ],
+   "plain": "The latest quote was older than Max quote age, so the simulator refused to trade on old prices.",
+   "technical": "stale_ms applies at decision and at arrival; raise it only if your data is sparse."
+  },
+  {
+   "id": "no-run",
+   "title": "Why do pages say no completed run is selected?",
+   "page": "replay",
+   "keywords": [
+    "no run",
+    "select run",
+    "empty",
+    "nothing",
+    "no completed"
+   ],
+   "plain": "Replay, Exchange, Orders, Analytics, Portfolio and Risk describe one finished backtest. Choose it in Selected run, or run one first.",
+   "technical": "The selection is the ?run= query parameter."
+  },
+  {
+   "id": "market-depth",
+   "title": "Why can't I see full market depth?",
+   "page": "exchange",
+   "tour": "tour-exchange",
+   "keywords": [
+    "depth",
+    "order book",
+    "levels",
+    "full book",
+    "level 2",
+    "l2"
+   ],
+   "plain": "The datasets record only the best bid and ask (top of book). Deeper price levels were never recorded, so the simulator cannot show or fill against them.",
+   "technical": "Level-1 quotes carry best prices and sizes only; the engine does not invent depth, queue position or market impact."
+  },
+  {
+   "id": "choose-dataset",
+   "title": "How do I choose a suitable dataset?",
+   "page": "market-data",
+   "tour": "tour-market-data",
+   "keywords": [
+    "choose",
+    "suitable",
+    "which dataset",
+    "select dataset",
+    "dataset quality"
+   ],
+   "plain": "Pick a dataset that covers the instruments and dates you want, has quotes (needed for fills), and few gaps, duplicates or invalid rows. Synthetic datasets are for learning only.",
+   "technical": "Check provenance (provider, feed, synthetic), quality counters and that the window contains quote events; the backtest form counts events before you submit."
+  },
+  {
+   "id": "grounded-question",
+   "title": "How do I ask a grounded research question?",
+   "page": "ai-research",
+   "tour": "tour-ai-research",
+   "keywords": [
+    "grounded",
+    "research question",
+    "ask claude",
+    "good question",
+    "ai research"
+   ],
+   "plain": "Name the runs, models or effect you are asking about, for example \"Compare my last two runs and explain the first divergence.\" AI Research then reads those records and cites them.",
+   "technical": "Answers must come from tool results such as get_run, compare_runs and get_events; ask for evidence, and treat proposals as hypotheses to approve explicitly."
+  },
+  {
+   "id": "real-money",
+   "title": "Can I trade real money?",
+   "page": "home",
+   "tour": "tour-home",
+   "keywords": [
+    "real money",
+    "brokerage",
+    "broker",
+    "live trading",
+    "real account",
+    "real trade",
+    "real orders",
+    "send orders"
+   ],
+   "plain": "No. Market Replay Lab is paper only: every fill is simulated against recorded market data, and there is no connection that sends orders to a broker.",
+   "technical": "The Alpaca integration reads market data only; no order-entry API is called anywhere in the application."
+  },
+  {
+   "id": "custom-strategy",
+   "title": "Can I upload my own strategy code?",
+   "page": "strategy-studio",
+   "tour": "tour-strategy-studio",
+   "keywords": [
+    "upload",
+    "my own",
+    "custom",
+    "own python",
+    "own strategy",
+    "own code",
+    "write a strategy",
+    "edit the source"
+   ],
+   "plain": "Not in this release. You choose one of the built-in strategies and set its parameters; the source shown in Strategy Studio is read-only.",
+   "technical": "Only trusted, versioned built-in strategies run; arbitrary user code is not executed. The ML signal strategy lets you bring your own trained model instead."
+  }
+ ]
+}
