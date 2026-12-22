@@ -90,3 +90,21 @@ Addressed the five weaknesses from the release assessment on the `real-applicati
 - **Release readiness.** ML Research trains and registers XGBoost models with chronological, purged splits and stored evaluation evidence. A completed model can drive the `ml_signal` strategy. AI Research uses Claude over read-only tools scoped to the owner, and proposed backtests wait for the owner's approval. Both pages show an explicit unavailable state until a model or a key exists.
 
 The browser suite was rewritten around real accounts. It signs up through the UI, seeds a labelled synthetic dataset per account, and checks the acceptance path: empty states, backtest, replay, exchange, comparison, reload and a second account being refused. AI stays unconfigured in tests, so no billed calls are made. Verification passed the backend suite and the browser suite. The optional distributed optimization test was skipped. Authenticated Alpaca imports and live Claude calls were not exercised.
+
+### Onboarding and Copilot
+
+Added guided onboarding and a product Copilot on the `onboarding-copilot` branch. The design and maintenance guide is `docs/onboarding.md`.
+
+- **Tour registry.** `backend/lab/onboarding_registry.json` holds 18 tours and 84 steps, the pages, about 68 `data-tour-id` targets, learning paths, recommendations per experience level, metric definitions and help topics. Every routed page has a walkthrough. Paper Trading does not exist, so it is listed as unavailable and has no tour. Tests fail if a target is missing from the frontend source or a route has no page.
+- **Tour engine.** Built into the app, with no new dependency. It spotlights the target and waits for targets that load asynchronously, and moves the spot when the layout changes. Tours continue across pages. Next, Back, Pause, Resume, Restart, Skip step, Skip tour and Exit are available, and Esc and Alt+← / Alt+→ work from the keyboard. A task step stays open until the application shows the task is done: a control's state, the URL context, or a record read from the API.
+- **Flagship tutorial.** "Your First Trading Experiment" has 17 steps. It creates a labelled synthetic dataset for the account. The person runs a 100-share moving-average crossover backtest. With no latency, the order fills 100 shares. With 250 ms latency, it fills 40 shares. The tutorial then compares the two runs and finds where they first diverge.
+- **State and telemetry.** Progress is saved per account in PostgreSQL. A state that is corrupt or out of date is migrated or reset. Telemetry events record kind, tour, step, code and duration, and no user identifier. System Health shows 30-day totals.
+- **Copilot.** Opens from every page with ⌘J. It receives only allowlisted context: the page and the selected record IDs. It answers with Claude using 11 validated tools, and reads experiments only for the owner. Tools that would start a tour, open a page or highlight a control only offer a button, and nothing happens until the person clicks it. When AI is not configured, the daily limit is reached, or the provider fails, it answers from the built-in help topics and says so.
+- **Learning Center.** `/learn` shows the checklist, verified in the application; the learning profile and level; help search; the learning paths with progress; and preferences in Settings.
+
+Verification:
+- Backend: 87 tests passed, 22 of them for onboarding. The onboarding tests include a real worker running the tutorial scenario, which fills 100 and then 40 shares, account isolation, and a scripted Copilot tool loop.
+- Browser: 8 Chromium tests passed, and the optional distributed optimization test was skipped. They cover the full 17-step tutorial; the tour controls across pages and after a reload; recovery when a target is missing; the Copilot fallback; small viewports; and reset.
+- Copilot evaluation, built-in help mode: 24 of 24 cases passed. No forbidden content and no unregistered actions. The help topics were tuned on these same cases, so this result overstates how well it handles new questions.
+
+The evaluation against live Claude (billed) was not run.

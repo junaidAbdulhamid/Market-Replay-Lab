@@ -41,6 +41,8 @@ Open `http://localhost:3000` and create an account. Every dataset, run, study, m
 5. Open **ML Research** to train an XGBoost model on a dataset, review its evidence, and backtest the `ml_signal` strategy with it.
 6. Open **AI Research** to ask Claude about your own datasets, runs and models. Claude can propose a backtest; it runs only after you approve it.
 
+New to the application? Choose **Interactive tutorial** in the welcome card, or open **Learning Center**. Your First Trading Experiment uses a labelled synthetic tutorial dataset in which 250 ms of latency turns a 100-share fill into a 40-share fill.
+
 ## Verify
 
 Run these commands from the indicated folders while the local database is up.
@@ -107,6 +109,10 @@ Models are XGBoost classifiers trained on bar features from one of your datasets
 ### AI Research
 
 AI Research uses the Claude API. Put `ANTHROPIC_API_KEY` in `backend/.env` (never in the frontend) and restart the API. Without a key the page shows that AI is not configured. Claude reads your account's datasets, runs, orders, events and models through read-only tools. It can only propose a backtest, and the proposal runs after you approve it. `MARKET_AI_DAILY_REQUESTS` limits model requests per account per day, and `MARKET_AI_MAX_CONVERSATION_TOKENS` limits each conversation.
+
+### Onboarding and Copilot
+
+A new account sees a short welcome with a quick tour, the guided Your First Trading Experiment, or independent exploration. Tours highlight real controls, move across pages and check completion against application state. Progress is saved per account. The Learning Center at `/learn` lists every walkthrough, learning path and help topic. Copilot (**? Copilot** in the top bar, or ⌘J) answers questions about the application on any page. Without an Anthropic key it answers from the built-in help topics, and tours work either way. See [docs/onboarding.md](docs/onboarding.md).
 
 ### Deployment
 

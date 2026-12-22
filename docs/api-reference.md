@@ -80,3 +80,17 @@ Market event reads accept optional `kind` (`bar`, `quote`, or `trade`) and bound
 | GET | /datasets/ingestions/{id} | Read status, page and row counts, error, and completed dataset ID. |
 | POST | /datasets/ingestions/{id}/cancel | Request cancellation of a queued or running import. |
 | GET | /datasets/provider-status | Read credential presence, supported historical event types, job counts and registered storage totals. Entitlements remain unverified until the provider accepts a request. |
+
+## Onboarding and Copilot
+
+| Method and path | Behavior |
+| --- | --- |
+| `GET /api/v1/onboarding/registry` | Returns the declarative tour registry: pages, targets, tours, paths, levels, checklist, metrics and help topics. |
+| `GET /api/v1/onboarding/state` | Returns the account's progress, the recommended next tutorial and whether AI is configured. |
+| `PUT /api/v1/onboarding/state` | Validates and stores progress. Returns 422 for unknown tours or steps, a step outside its tour, or a tutorial dataset the account cannot read. |
+| `POST /api/v1/onboarding/reset` | Clears progress and keeps the tutorial dataset. |
+| `POST /api/v1/onboarding/tutorial-dataset` | Grants the labelled synthetic tutorial dataset and returns its ID. Idempotent. |
+| `POST /api/v1/onboarding/events` | Records an anonymous telemetry event (kind, registered tour and step IDs, code, duration). Returns 204. |
+| `GET /api/v1/onboarding/metrics` | Returns 30-day aggregates of onboarding events. |
+| `GET /api/v1/onboarding/help?q=` | Keyword search over help topics, metrics and pages. |
+| `POST /api/v1/onboarding/copilot` | Takes `question`, an allowlisted `context` (`page_id` and optional tour, step, run, dataset, model, instrument, strategy and error code) and up to six prior text turns. Returns `answer`, registered `actions`, `sources`, `source` (`ai` or `guide`), `ai_available` and `notice`. |

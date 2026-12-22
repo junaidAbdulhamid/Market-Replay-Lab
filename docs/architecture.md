@@ -13,6 +13,8 @@ Next.js → FastAPI → PostgreSQL run queue → local Python worker
 
 PostgreSQL model queue → training worker → XGBoost → var/models/<id>.ubj
 Assistant thread → Claude API ⇄ read-only, owner-scoped tools → proposals (approved by the owner)
+Tour registry (JSON) → browser tour engine ⇄ onboarding state (PostgreSQL)
+Copilot → Claude API ⇄ registry and owner-scoped tools → suggested actions (run on click) | fallback: help topics
 ```
 
 ## Architecture decisions
@@ -29,5 +31,6 @@ Assistant thread → Claude API ⇄ read-only, owner-scoped tools → proposals 
 | Large windows | The engine pulls market events from DuckDB in batches of 50,000 and writes evidence to a staged JSONL file. That file becomes a Parquet event log when the run completes. Memory stays bounded by the batch and the bucketed equity curve rather than the window. Views page through the log. |
 | Model evidence | Training splits rows chronologically and purges labels that cross a boundary, so test metrics never see future rows. Evaluation is stored with the model, and a model is usable in a backtest only once it completes. |
 | AI | Claude answers through a manual tool loop. Its tools only read the caller's records, and the one action it can take, proposing a backtest, waits for the owner's approval. Daily request and per-conversation token limits bound cost. |
+| Onboarding | A declarative registry drives deterministic tours. Completion is read from application state and API responses, and progress is stored per account. The Copilot can only offer registered navigation, highlight and tour actions, and the browser re-validates each one before running it on a click. See [onboarding](onboarding.md). |
 
 Bring up PostgreSQL with Compose and run the API and frontend as directed in the README. For a private remote deployment, provision a durable PostgreSQL instance, keep the API behind the Next.js proxy and access controls, mount durable shared storage for the Parquet catalog, then set `DATABASE_URL`, `MARKET_REPLAY_DATA`, and `MARKET_REPLAY_API_URL`. The deployment model assumes the worker can read the same Parquet files as the API.
