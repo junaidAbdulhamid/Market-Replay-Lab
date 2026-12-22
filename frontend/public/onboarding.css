@@ -1,0 +1,102 @@
+/* Onboarding, tours and Copilot. Same surfaces, borders and accent as the workstation; no gradients or glow. */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.text-link{background:none;border:0;padding:0;color:#969DA8;font-size:11px;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.text-link:hover{color:#E5E7EB}
+
+/* Spotlight: dims the page around the target but never intercepts clicks. */
+.tour-spot{position:fixed;z-index:60;pointer-events:none;border:1px solid #6B9EFF;border-radius:4px;
+  box-shadow:0 0 0 9999px rgba(6,8,11,.48);transition:top .18s ease,left .18s ease,width .18s ease,height .18s ease}
+.tour-spot.flash{box-shadow:0 0 0 3px rgba(107,158,255,.35);animation:tour-flash 1.2s ease-in-out 3}
+@keyframes tour-flash{50%{box-shadow:0 0 0 6px rgba(107,158,255,.12)}}
+
+.tour-card{position:fixed;z-index:61;width:340px;max-width:calc(100vw - 24px);background:#13161B;border:1px solid #353c46;border-radius:6px;
+  padding:10px 12px 8px;box-shadow:0 8px 24px rgba(0,0,0,.45);font-size:12.5px;color:#E5E7EB;transition:top .18s ease,left .18s ease}
+.tour-card h2{font-size:13.5px;font-weight:600;margin:6px 0 4px;outline:none}
+.tour-card p{margin:0 0 8px;line-height:1.5;color:#C9CED6}
+.tour-head{display:flex;align-items:center;gap:4px}
+.tour-meta{flex:1;font:500 10.5px 'IBM Plex Mono',monospace;color:#7A8391;letter-spacing:.02em}
+.tour-x{width:22px;height:22px;border:1px solid transparent;border-radius:3px;background:none;color:#969DA8;cursor:pointer;font-size:11px;line-height:1}
+.tour-x:hover,.tour-x:focus-visible{border-color:#353c46;color:#E5E7EB}
+.tour-progress{height:2px;background:#282D35;border-radius:1px;margin-top:6px}
+.tour-progress i{display:block;height:100%;background:#6B9EFF;border-radius:1px;transition:width .2s ease}
+.tour-check{font-size:11.5px;color:#969DA8}
+.tour-check.done{color:#5FBF8F}
+.tour-note{font-size:11.5px;color:#D6A454 !important}
+.tour-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.tour-actions .sp{flex:1}
+.tour-foot{display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:6px;border-top:1px solid #20252C;
+  font:10.5px 'IBM Plex Mono',monospace;color:#626B78}
+.tour-pill{position:fixed;z-index:61;right:16px;bottom:34px;display:flex;align-items:center;gap:8px;padding:6px 8px 6px 12px;
+  background:#13161B;border:1px solid #353c46;border-radius:4px;font-size:12px;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+
+/* Welcome: compact and non-modal, anchored to the lower right. */
+.welcome{position:fixed;z-index:62;right:16px;bottom:34px;width:420px;max-width:calc(100vw - 24px);max-height:calc(100vh - 90px);overflow:auto;
+  background:#13161B;border:1px solid #353c46;border-radius:6px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.5);font-size:12.5px;color:#C9CED6}
+.welcome-head{display:flex;align-items:center}
+.welcome h2{flex:1;margin:0;font-size:14px;font-weight:600;color:#E5E7EB;outline:none}
+.welcome ul{margin:4px 0 8px;padding-left:18px;line-height:1.6}
+.welcome-paper{color:#D6A454;font-size:11.5px}
+.welcome-level{border:1px solid #282D35;border-radius:4px;padding:6px 8px 8px;margin:8px 0;display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.welcome-level legend{font-size:11px;color:#7A8391;padding:0 4px}
+.welcome-level label{display:flex;flex-direction:column;gap:1px;padding:5px 7px;border:1px solid #282D35;border-radius:3px;cursor:pointer;position:relative}
+.welcome-level label.on{border-color:#6B9EFF;background:#161c27}
+.welcome-level input{position:absolute;opacity:0}
+.welcome-level label:focus-within{outline:1px solid #6B9EFF}
+.welcome-level b{font-weight:500;color:#E5E7EB;font-size:12px}
+.welcome-level small{color:#7A8391;font-size:10.5px}
+.welcome-options{display:grid;gap:6px}
+.welcome-options .btn{height:auto;padding:7px 10px;flex-direction:column;align-items:flex-start;gap:1px;text-align:left}
+.welcome-options small{font-weight:400;opacity:.8;font-size:11px}
+
+/* Copilot: a collapsible side panel in the workstation layout, not a floating chat bubble. */
+.copilot-toggle{margin-left:8px}
+.copilot{width:360px;flex:none;display:flex;flex-direction:column;border-left:1px solid #282D35;background:#101216;min-height:0}
+.copilot-head{height:36px;flex:none;display:flex;align-items:center;gap:8px;padding:0 8px 0 12px;border-bottom:1px solid #282D35;font-size:12.5px}
+.copilot-head .sp{flex:1}
+.copilot-status{font:500 10px 'IBM Plex Mono',monospace;color:#5FBF8F;border:1px solid #2c4a3b;border-radius:2px;padding:1px 5px}
+.copilot-status.off{color:#969DA8;border-color:#353c46}
+.copilot-body{flex:1;overflow:auto;padding:10px 12px;font-size:12.5px;line-height:1.5}
+.copilot-intro p{margin:0 0 8px;color:#C9CED6}
+.copilot-suggest{display:flex;flex-direction:column;align-items:flex-start;gap:5px}
+.copilot-suggest .chip{cursor:pointer;height:auto;padding:4px 8px;text-align:left}
+.copilot-msg{padding:8px 0;border-bottom:1px solid #1b1f25}
+.copilot-msg small{display:block;font:500 10px 'IBM Plex Mono',monospace;color:#626B78;margin-bottom:2px;text-transform:uppercase;letter-spacing:.06em}
+.copilot-msg.user .copilot-text{color:#969DA8}
+.copilot-text{white-space:pre-wrap;color:#E5E7EB}
+.copilot-notice{font-size:11px;color:#D6A454;margin:4px 0 0}
+.copilot-actions{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.copilot-form{flex:none;display:flex;gap:6px;padding:8px;border-top:1px solid #282D35;align-items:flex-end}
+.copilot-form textarea{flex:1;resize:none;background:#0C0E12;border:1px solid #2f353e;border-radius:4px;color:#E5E7EB;padding:6px 8px;font:inherit;font-size:12.5px}
+.copilot-form textarea:focus{outline:1px solid #6B9EFF;border-color:#6B9EFF}
+
+.onboarding-error{position:fixed;left:12px;bottom:30px;z-index:59;margin:0;padding:4px 8px;font-size:11px;color:#969DA8;background:#13161B;border:1px solid #282D35;border-radius:3px}
+
+/* Learning Center: documentation-like, dense, no badges or celebrations. */
+.main.learn{overflow:auto;gap:1px;background:#0C0E12;padding-bottom:24px}
+.learn .p{margin:10px 14px 0;border:1px solid #282D35;border-radius:4px}
+.learn .pb{padding:10px 12px;overflow:visible}
+.learn-grid{display:grid;grid-template-columns:1.2fr 1fr}
+.learn-grid .p{margin-right:0}
+.learn-grid .p + .p{margin-right:14px}
+.learn-check{margin:0 0 8px;padding:0;list-style:none;line-height:1.9}
+.learn-check span{display:inline-block;width:18px;color:#626B78}
+.learn-check li.done{color:#C9CED6}
+.learn-check li.done span{color:#5FBF8F}
+.learn label select{margin-left:6px;max-width:100%;background:#0C0E12;border:1px solid #2f353e;border-radius:3px;height:24px;color:#E5E7EB}
+.learn-input{width:100%;height:28px;background:#0C0E12;border:1px solid #2f353e;border-radius:4px;color:#E5E7EB;padding:0 8px}
+.learn-results{list-style:none;margin:8px 0 0;padding:0}
+.learn-results li{padding:8px 0;border-bottom:1px solid #1b1f25}
+.learn-results p{margin:4px 0 6px;color:#C9CED6}
+.main.learn>*{flex-shrink:0}
+.learn-table td{padding:8px;vertical-align:top;border-bottom:1px solid #1b1f25;white-space:normal;height:auto}
+.learn-table td:last-child{width:1%;white-space:nowrap;overflow:visible}
+.tour-pill.beside-copilot{right:376px}
+.learn-table td:nth-child(2){width:130px;color:#969DA8;font-size:11px}
+.learn-table td:nth-child(3){width:150px}
+.learn-table .mut{font-size:11.5px;margin-top:2px}
+.learn-buttons{display:flex;gap:6px;justify-content:flex-end}
+.learn .tag{margin-left:6px;color:#969DA8;border-color:#353c46}
+.learn .tag.ok{color:#5FBF8F;border-color:#2c4a3b}
+
+@media (max-width:900px){.tour-pill.beside-copilot{right:16px;bottom:96px}.copilot{position:fixed;right:0;top:40px;bottom:24px;z-index:58;width:min(360px,100vw)}.learn-grid{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.tour-spot,.tour-card,.tour-progress i{transition:none}.tour-spot.flash{animation:none}}

@@ -187,11 +187,11 @@ export function MarketExplorer({ datasets, refresh }: { datasets: Dataset[]; ref
   const resetInspection = () => { setPage(0); setEvent(null); };
 
   return <>
-    <div className="workspace-title"><h1>Market Data Explorer</h1><span className="badge">{dataset?.provenance.mode ?? "No dataset"}</span></div>
+    <div className="workspace-title" data-tour-id="page-heading"><h1>Market Data Explorer</h1><span className="badge">{dataset?.provenance.mode ?? "No dataset"}</span></div>
     {error && <p role="alert" className="notice">{error}</p>}
     {dataset && <>
       <div className="toolbar">
-        <label>Dataset<select value={dataset.id} onChange={e => { setSelected(e.target.value); resetInspection(); }}>
+        <label data-tour-id="market-dataset-select">Dataset<select value={dataset.id} onChange={e => { setSelected(e.target.value); resetInspection(); }}>
           {datasets.map(value => <option key={value.id} value={value.id}>{value.provenance.provider} · {value.symbols.join(", ")} · {value.id.slice(0, 8)}</option>)}
         </select></label>
         <label>From UTC<input type="datetime-local" value={start} onChange={e => { setRange({ dataset: dataset.id, start: e.target.value, end: end! }); resetInspection(); }} /></label>
@@ -200,7 +200,7 @@ export function MarketExplorer({ datasets, refresh }: { datasets: Dataset[]; ref
           {[1, 5, 15, 60].map(value => <option key={value} value={value}>{value} min</option>)}
         </select></label>
       </div>
-      <div className="market-terminal">
+      <div className="market-terminal" data-tour-id="market-chart">
         <div className="terminal-toolbar">
           <strong>{instrument}</strong><span>{interval} min</span>
           <button aria-pressed={showProfile} onClick={() => { setShowProfile(!showProfile); }}>Volume profile</button>
@@ -304,7 +304,7 @@ export function MarketExplorer({ datasets, refresh }: { datasets: Dataset[]; ref
         </div>}
       </dialog>
       <div className="split market-secondary">
-        <details className="panel motion-disclosure" open><summary>Dataset and quality</summary>
+        <details className="panel motion-disclosure" open data-tour-id="market-quality"><summary>Dataset and quality</summary>
           <dl className="details">
             <dt>Provider</dt><dd>{dataset.provenance.provider}</dd>
             <dt>Feed</dt><dd>{dataset.provenance.feed ?? dataset.provenance.mode}</dd>
@@ -319,7 +319,7 @@ export function MarketExplorer({ datasets, refresh }: { datasets: Dataset[]; ref
           </dl>
           <small>{dataset.quality.gap_definition}</small>
         </details>
-        <details className="panel motion-disclosure" open><summary>Market events</summary><section><div className="panel-head"><h2>Event inspector</h2>
+        <details className="panel motion-disclosure" open data-tour-id="market-events"><summary>Market events</summary><section><div className="panel-head"><h2>Event inspector</h2>
           <select aria-label="Event type" value={kind} onChange={e => { setKind(e.target.value); resetInspection(); }}>
             <option value="all">All events</option><option value="quote">Quotes</option><option value="trade">Trades</option><option value="bar">Bars</option>
           </select></div>
@@ -337,7 +337,7 @@ export function MarketExplorer({ datasets, refresh }: { datasets: Dataset[]; ref
         </section></details>
       </div>
     </>}
-    <details className="panel"><summary>Import Alpaca historical data</summary>
+    <details className="panel" data-tour-id="market-import"><summary>Import Alpaca historical data</summary>
       <form className="toolbar" onSubmit={importMarket}>
         <label>Symbols<input name="symbols" placeholder="AAPL, MSFT" required /></label>
         <label>Start UTC<input name="start" type="datetime-local" required /></label>

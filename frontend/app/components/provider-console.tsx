@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { api, type Dataset } from "./types";
 
 interface ProviderStatus {
@@ -9,7 +9,7 @@ interface ProviderStatus {
   recent: { id: string; status: string; pages: number; records: number; error: string | null; updated_at: string }[];
 }
 
-export function ProviderConsole({ settings }: { settings: boolean }) {
+export function ProviderConsole({ settings, children }: { settings: boolean; children?: ReactNode }) {
   const [report, setReport] = useState<ProviderStatus>();
   const [datasets, setDatasets] = useState<Dataset[]>([]);
   const [error, setError] = useState("");
@@ -28,10 +28,10 @@ export function ProviderConsole({ settings }: { settings: boolean }) {
     void load();
     return () => { active = false; clearTimeout(timer); };
   }, [settings]);
-  return <main className="main"><div className="bar"><strong>{settings ? "Market data settings" : "Market data health"}</strong></div>
+  return <main className="main"><div className="bar"><strong data-tour-id="page-heading">{settings ? "Market data settings" : "Market data health"}</strong></div>
     {error && <p role="alert">{error}</p>}
     {!report && !error && <p role="status">Loading provider status…</p>}
-    {report && <section className="p"><div className="ph">{report.provider}</div>
+    {report && <section className="p" data-tour-id="provider-health"><div className="ph">{report.provider}</div>
       <div className="pb" style={{ padding: 16 }}><p>Credentials {report.configured ? "configured" : "missing"} · Feed entitlement {report.entitlement}</p>
       {settings ? <>
         <label>Default import feed <select value={feed} onChange={e => {setFeed(e.target.value); localStorage.setItem("research.feed", e.target.value);}}>
@@ -45,5 +45,6 @@ export function ProviderConsole({ settings }: { settings: boolean }) {
           <tbody>{report.recent.map(job => <tr key={job.id}><td>{job.id.slice(0,12)}</td><td>{job.status}</td><td>{job.pages}</td><td>{job.records}</td><td>{job.updated_at}</td><td>{job.error ?? "—"}</td></tr>)}</tbody></table> : <p>No historical imports recorded.</p>}
       </>}
       </div></section>}
+    {children}
   </main>;
 }

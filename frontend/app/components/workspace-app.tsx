@@ -41,21 +41,21 @@ function StrategyStudio({ catalog, selected, select, configure, values, openBack
   const selectedRun = run && matching.some(item => item.id === run.id) ? run : null;
   const recorded = useServer<EventPage>(selectedRun ? eventsPath(selectedRun.id, { kinds: "decision,risk", latest: true, limit: 30 }) : null);
   const logs = selectedRun && recorded.fresh ? recorded.value?.events : undefined;
-  return <><h1>Strategy Studio</h1><div className="studio">
-    <section><h2>Strategies</h2>{catalog.map(item => <button key={item.id} className="watch" aria-pressed={item.id === selected}
+  return <><h1 data-tour-id="page-heading">Strategy Studio</h1><div className="studio">
+    <section data-tour-id="strategy-list"><h2>Strategies</h2>{catalog.map(item => <button key={item.id} className="watch" aria-pressed={item.id === selected} data-tour-id={`strategy-option-${item.id}`}
       onClick={() => select(item.id)}>{item.name}</button>)}</section>
-    <section className="studio-editor"><h2>Trusted Python source</h2>{strategy ? <><p>{strategy.name} · Version {strategy.version}</p>
+    <section className="studio-editor" data-tour-id="strategy-source"><h2>Trusted Python source</h2>{strategy ? <><p>{strategy.name} · Version {strategy.version}</p>
       <PythonSource source={strategy.source} /></> : <p>No strategy available.</p>}</section>
-    <section><h2>Parameters</h2><div className="field-stack">
+    <section data-tour-id="strategy-parameters"><h2>Parameters</h2><div className="field-stack">
       {Object.entries(strategy?.limits ?? {}).map(([key, { min, max }]) => <label key={key}>{label(key)}
-        <input type="number" min={min} max={max} step={1} value={Number.isFinite(values[key]) ? values[key] : ""}
+        <input data-tour-id={`param-${key}`} type="number" min={min} max={max} step={1} value={Number.isFinite(values[key]) ? values[key] : ""}
           onChange={e => configure(key, e.target.valueAsNumber)} />
       </label>)}
       {issue && <p role="alert">{issue}</p>}
       <button disabled={Boolean(issue)} onClick={openBacktest}>Configure backtest</button>
       <small>Strategy version history · {strategy?.version ?? "Unavailable"}</small>
     </div></section>
-  </div><section><div className="panel-head"><h2>Strategy logs</h2>
+  </div><section data-tour-id="strategy-logs"><div className="panel-head"><h2>Strategy logs</h2>
     <label>Completed strategy run<select value={selectedRun?.id ?? ""} onChange={e => selectRun(e.target.value)}>
       <option value="">Select completed run</option>
       {matching.map(item => <option key={item.id} value={item.id}>{item.id.slice(0, 12)} · v{item.config.strategy_version}</option>)}
@@ -118,9 +118,9 @@ function BacktestForm({ datasets, strategy, parameters, submit }: {
       setPending(false);
     }
   }
-  return <section><h2>Run configuration</h2>
+  return <section data-tour-id="backtest-config"><h2>Run configuration</h2>
     {dataset ? <form className="config" onSubmit={run} key={dataset.id}>
-      <label>Run dataset<select value={dataset.id} onChange={e => { setDatasetId(e.target.value); writeContext({ dataset: e.target.value }); setSymbols(null); }}>
+      <label data-tour-id="backtest-dataset">Run dataset<select value={dataset.id} onChange={e => { setDatasetId(e.target.value); writeContext({ dataset: e.target.value }); setSymbols(null); }}>
         {datasets.map(item => <option key={item.id} value={item.id}>{item.symbols.join(", ")} · {item.provenance.provider} · {item.id.slice(0, 8)}</option>)}
       </select></label>
       <fieldset><legend>Instruments</legend>{dataset.symbols.map(symbol => <label key={symbol} className="check">
@@ -131,7 +131,7 @@ function BacktestForm({ datasets, strategy, parameters, submit }: {
         onChange={e => setRange({ ...bounds!, start: e.target.value })} /></label>
       <label>End UTC<input type="datetime-local" name="end" required value={bounds!.end}
         onChange={e => setRange({ ...bounds!, end: e.target.value })} /></label>
-      <p className="window-size" role={tooLarge || empty || !validWindow ? "alert" : "status"}>{
+      <p className="window-size" data-tour-id="backtest-window-size" role={tooLarge || empty || !validWindow ? "alert" : "status"}>{
         !validWindow ? "End must be at or after start." :
           !selected.length ? "Select at least one instrument." :
             size.error ? size.error :
@@ -140,16 +140,16 @@ function BacktestForm({ datasets, strategy, parameters, submit }: {
                 (tooLarge ? ". Shorten the window or select fewer instruments." : empty ? ". Choose a window that contains market data." :
                   size.value.events > 100_000 ? ". Large windows replay in batches; expect a longer run." : "")}{validWindow && selected.length && !size.fresh && size.value ? " (updating)" : ""}</p>
       <label>Benchmark<select name="benchmark"><option value="">None</option>{selected.map(symbol => <option key={symbol}>{symbol}</option>)}</select></label>
-      {fields.slice(0, 4).map(([title, name, value]) => <label key={name}>{title}<input name={name} type="number" min={name === "capital_cents" ? 1 : 0} defaultValue={value} required /></label>)}
-      <details><summary>Risk limits</summary><div className="field-stack">
-        {fields.slice(4).map(([title, name, value]) => <label key={name}>{title}<input name={name} type="number" min={1} defaultValue={value} required /></label>)}
+      <div className="field-stack" data-tour-id="backtest-costs">{fields.slice(0, 4).map(([title, name, value]) => <label key={name}>{title}<input data-tour-id={`field-${name}`} name={name} type="number" min={name === "capital_cents" ? 1 : 0} defaultValue={value} required /></label>)}</div>
+      <details data-tour-id="backtest-risk-limits"><summary>Risk limits</summary><div className="field-stack">
+        {fields.slice(4).map(([title, name, value]) => <label key={name}>{title}<input data-tour-id={`field-${name}`} name={name} type="number" min={1} defaultValue={value} required /></label>)}
       </div></details>
       {strategy?.requires_model && <label>Model<select value={model?.id ?? ""} onChange={e => { setModelId(e.target.value); writeContext({ model: e.target.value }); }}>
         {trained.map(item => <option key={item.id} value={item.id}>{item.name} · {item.config.symbols.join(", ")} · {item.config.horizon}-bar horizon</option>)}
       </select></label>}
       {needsModel && <p role="alert">{models.value ? "No trained model yet. " : "Loading models… "}<a href={withContext("/ml-research")}>Train one in ML Research</a> to run this strategy.</p>}
       <p>{strategy?.name ?? "Select a strategy"} · {parameters.quantity} shares{strategy?.requires_model ? ` · probability margin ${parameters.threshold_bps} bps` : ""}</p>
-      <button className="primary" disabled={pending || !selected.length || !validWindow || tooLarge || empty || needsModel ||
+      <button className="primary" data-tour-id="run-backtest" disabled={pending || !selected.length || !validWindow || tooLarge || empty || needsModel ||
         Boolean(strategyIssue(strategy, parameters))}>Run backtest</button>
     </form> : <p>Import a historical dataset in <a href="/market-data">Market Data</a> before running a backtest.</p>}
   </section>;
@@ -208,9 +208,9 @@ function ComparisonView({ runs, rerun }: { runs: Run[]; rerun: (config: RunConfi
     if (autoload && a && b && finished.some(run => run.id === a) && finished.some(run => run.id === b)) { setAutoload(false); void load(); }
   });
   const order = data?.comparison.first_order;
-  return <><div className="workspace-title"><h1>Experiment Comparison</h1></div>
+  return <><div className="workspace-title"><h1 data-tour-id="page-heading">Experiment Comparison</h1></div>
     {finished.length < 2 && <p>Complete two backtests to compare them.</p>}
-    <div className="toolbar">{[["Run A", a, setA], ["Run B", b, setB]].map(([title, value, setter]) =>
+    <div className="toolbar" data-tour-id="compare-select">{[["Run A", a, setA], ["Run B", b, setB]].map(([title, value, setter]) =>
       <label key={String(title)}>{String(title)}<select value={String(value)} disabled={loading} onChange={e => {
         (setter as (value: string) => void)(e.target.value);
         setData(null);
@@ -223,7 +223,7 @@ function ComparisonView({ runs, rerun }: { runs: Run[]; rerun: (config: RunConfi
     {error && <p role="alert">{error}</p>}
     {data && <>
       <section><h2>Equity comparison</h2><Chart curves={curves} title="Run A and Run B equity" /></section>
-      <section><h2>First divergence</h2>
+      <section data-tour-id="first-divergence"><h2>First divergence</h2>
         <p>Decision · {data.comparison.first_decision?.id ?? "None identified"} · Alignment by {data.comparison.alignment}</p>
         {order ? <><p>First divergent order · <strong>{order.id}</strong></p>
           <div className="split">
@@ -233,13 +233,13 @@ function ComparisonView({ runs, rerun }: { runs: Run[]; rerun: (config: RunConfi
             </p>)}
           </div>
           <button onClick={() => setZoom(!zoom)}>{zoom ? "Hide evidence" : "Inspect divergence evidence"}</button>
-          {zoom && <div className="split">
+          {zoom && <div className="split" data-tour-id="divergence-evidence">
             <div><h3>Run A evidence</h3><EventTable events={order.evidence_a} /></div>
             <div><h3>Run B evidence</h3><EventTable events={order.evidence_b} /></div>
           </div>}
         </> : <p>No divergent order identified by the alignment rules.</p>}
       </section>
-      <section><h2>Synchronized event timelines</h2>
+      <section data-tour-id="comparison-timeline"><h2>Synchronized event timelines</h2>
         <input className="seek" type="range" aria-label="Comparison timeline" value={cursor} min={0} max={times.length - 1}
           onChange={event => setCursor(Number(event.target.value))} />
         <div className="split">
@@ -247,7 +247,7 @@ function ComparisonView({ runs, rerun }: { runs: Run[]; rerun: (config: RunConfi
           <div><h3>Run B timeline</h3><EventTable events={timelineB.value?.events ?? []} /></div>
         </div>
       </section>
-      <section><h2>Changed settings and metrics</h2><div className="table-scroll"><table><thead><tr><th>Field</th><th>Run A</th><th>Run B</th></tr></thead>
+      <section data-tour-id="config-changes"><h2>Changed settings and metrics</h2><div className="table-scroll"><table><thead><tr><th>Field</th><th>Run A</th><th>Run B</th></tr></thead>
         <tbody>{Object.entries(data.comparison.config_changes).map(([key, value]) => <tr key={key}><td>{label(key)}</td>
           <td>{JSON.stringify(value.a)}</td><td>{JSON.stringify(value.b)}</td></tr>)}
         {Object.entries(data.comparison.metric_changes).map(([key, value]) => <tr key={key}><td>{label(key)}</td>
@@ -395,10 +395,10 @@ export default function WorkspaceApp({ initialWorkspace = "Market Data" }: { ini
       {view === "Experiments" && <ComparisonView runs={runs} rerun={submit} />}
       {view === "Optimization" && <OptimizationView runs={runs} />}
       {!["Market Data", "Strategy Studio", "Experiments", "Optimization"].includes(view) && <>
-        <div className="workspace-title"><div className="workspace-heading"><h1>{view === "Backtesting" ? "Backtesting Lab" : view}</h1>
+        <div className="workspace-title"><div className="workspace-heading"><h1 data-tour-id="page-heading">{view === "Backtesting" ? "Backtesting Lab" : view}</h1>
           {view === "Exchange" && <p>Simulated market with order book, execution, and fill history</p>}
           {view === "Replay" && <p>Inspect market events and execution in simulated time</p>}</div>
-          <label>Selected run<select value={selected} onChange={e => setSelected(e.target.value)}>
+          <label data-tour-id="run-select">Selected run<select value={selected} onChange={e => setSelected(e.target.value)}>
             <option value="">Select run</option>
             {runs.map(run => <option key={run.id} value={run.id}>{run.id.slice(0, 8)} · {run.status}</option>)}
           </select></label>
@@ -407,7 +407,7 @@ export default function WorkspaceApp({ initialWorkspace = "Market Data" }: { ini
           <div><BacktestForm datasets={datasets} strategy={activeStrategy} parameters={params} submit={submit} /></div>
           <div className="stack">
             {!current && <section><h2>Run results</h2><p>{selected ? "Loading run…" : "Submit a backtest or select a previous run."}</p></section>}
-            {current && <section><div className="panel-head"><h2>Run status</h2><span className="badge" role="status">{current.status}</span></div>
+            {current && <section data-tour-id="run-status"><div className="panel-head"><h2>Run status</h2><span className="badge" role="status">{current.status}</span></div>
               <p>Run {current.id.slice(0, 12)} · {label(current.config.strategy)} v{current.config.strategy_version}</p>
               {["queued", "running"].includes(current.status) && <div className="toolbar"><progress max={100} value={current.progress} aria-label="Run progress" />
                 <button onClick={cancel}>Cancel backtest</button></div>}

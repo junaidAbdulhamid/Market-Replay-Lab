@@ -163,13 +163,13 @@ export function OptimizationView({ runs }: { runs: Run[] }) {
     }
   }
 
-  return <div className="optimization-workspace"><div className="workspace-title"><h1>Strategy Optimization</h1>
+  return <div className="optimization-workspace"><div className="workspace-title"><h1 data-tour-id="page-heading">Strategy Optimization</h1>
     <label>Study<select value={selected} onChange={event => { setSelected(event.target.value); setPicked(undefined); setError(""); }}>
       <option value="">Select study</option>{studies.map(item => <option key={item.id} value={item.id}>{item.id.slice(0, 8)} · {item.status}</option>)}
     </select></label></div>
     {error && <p className="notice" role="alert">{error}</p>}
     <div className="optimization-layout">
-      <section><h2>Study setup</h2>
+      <section data-tour-id="study-setup"><h2>Study setup</h2>
         {base ? <form className="config" onSubmit={create}>
           <label>Base backtest<select value={base.id} onChange={event => setBaseId(event.target.value)}>
             {bases.map(item => <option key={item.id} value={item.id}>{item.id.slice(0, 8)} · {label(item.config.strategy)}</option>)}
@@ -189,7 +189,7 @@ export function OptimizationView({ runs }: { runs: Run[] }) {
           <button className="primary" disabled={submitting}>{submitting ? "Scheduling…" : "Start study"}</button>
         </form> : <p>Complete a backtest to use it as a study baseline.</p>}
       </section>
-      <div className="optimization-dashboard">
+      <div className="optimization-dashboard" data-tour-id="study-results">
         {current && <section className="study-status"><div><h2>Study progress</h2><p role="status">{current.status} · {trials.length} / {current.config.trials} trials · {current.config.workers} configured slots</p>
           {current.active_trials?.length ? <small>Dispatched trials {current.active_trials.map(number => number + 1).join(", ")}</small> : null}</div>
           <progress value={trials.length} max={current.config.trials} aria-label="Study progress" />

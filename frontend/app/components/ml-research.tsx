@@ -47,11 +47,11 @@ export function MlResearch() {
 
   return <div className="engine-surface"><link rel="stylesheet" href="/engine-style" />
     <main className="workspace ml-research" data-workspace="ML Research">
-    <div className="workspace-title"><div className="workspace-heading"><h1>ML Research</h1>
+    <div className="workspace-title"><div className="workspace-heading"><h1 data-tour-id="page-heading">ML Research</h1>
       <p>XGBoost classifiers that predict whether an instrument closes higher a set number of bars ahead,
         trained and evaluated on your own datasets with time-ordered, leakage-purged splits.</p></div></div>
     {error && <p role="alert">{error}</p>}
-    <section><div className="panel-head"><h2>Model registry</h2></div>
+    <section data-tour-id="model-registry"><div className="panel-head"><h2>Model registry</h2></div>
       {models === null ? <p>Loading models…</p> : models.length ? <div className="table-scroll"><table>
         <thead><tr><th>Name</th><th>Instruments</th><th>Horizon</th><th>Status</th><th>Test AUC</th><th>Test accuracy</th><th>Trained</th></tr></thead>
         <tbody>{models.map(item => <tr key={item.id} className={item.id === selected ? "selected-event-row" : undefined}>
@@ -103,7 +103,7 @@ function TrainingForm({ datasets, features, onQueued }: { datasets: Dataset[]; f
       setPending(false);
     }
   }
-  return <section><div className="panel-head"><h2>Train a model</h2></div>
+  return <section data-tour-id="model-train"><div className="panel-head"><h2>Train a model</h2></div>
     {dataset ? <form className="config" onSubmit={train} key={dataset.id}>
       <label>Name<input name="name" required maxLength={80} defaultValue={`${dataset.symbols[0]} ${new Date().toISOString().slice(0, 10)}`} /></label>
       <label>Dataset<select value={dataset.id} onChange={e => { setDatasetId(e.target.value); setSymbols(null); writeContext({ dataset: e.target.value }); }}>

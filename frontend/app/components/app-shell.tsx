@@ -3,6 +3,10 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { readContext, withContext, type ResearchContext } from "./context";
 import { api, type Dataset, type Run } from "./types";
+import { OnboardingProvider, useOnboarding } from "./onboarding/core";
+import { TourOverlay } from "./onboarding/tour";
+import { Welcome } from "./onboarding/welcome";
+import { CopilotPanel } from "./onboarding/copilot";
 
 export const pageGroups = [
   { label: "Research", pages: [
@@ -11,7 +15,7 @@ export const pageGroups = [
   { label: "Execution", pages: [["Replay", "/replay"], ["Exchange", "/exchange"], ["Orders", "/orders"]] },
   { label: "Account", pages: [["Portfolio", "/portfolio"], ["Risk Center", "/risk"]] },
   { label: "Intelligence", pages: [["ML Research", "/ml-research"], ["AI Research", "/ai-research"]] },
-  { label: "System", pages: [["Home", "/"], ["System Health", "/system-health"], ["Settings", "/settings"]] },
+  { label: "System", pages: [["Home", "/"], ["Learning Center", "/learn"], ["System Health", "/system-health"], ["Settings", "/settings"]] },
 ] as const;
 
 type PaletteEntry = { group: string; label: string; meta: string; href: string };
@@ -25,8 +29,8 @@ function Logo() {
 }
 
 function ContextChip({ context }: { context: ResearchContext }) {
-  if (!context.run && !context.dataset) return <span className="exp mut" title="Select a dataset or run to carry it across pages">No dataset or run selected</span>;
-  return <span className="exp" aria-label="Selected research context">
+  if (!context.run && !context.dataset) return <span data-tour-id="context-chip" className="exp mut" title="Select a dataset or run to carry it across pages">No dataset or run selected</span>;
+  return <span data-tour-id="context-chip" className="exp" aria-label="Selected research context">
     {context.dataset && <span title={context.dataset}>Dataset <b className="mono">{context.dataset.slice(0, 10)}</b></span>}
     {context.dataset && context.run && <i className="vs">·</i>}
     {context.run && <a href={withContext("/backtesting", context)} title={context.run}>Run <b className="mono">{context.run.slice(0, 10)}</b></a>}
@@ -34,6 +38,11 @@ function ContextChip({ context }: { context: ResearchContext }) {
 }
 
 export function AppShell({ title, children }: { title: string; children: ReactNode }) {
+  return <OnboardingProvider><Shell title={title}>{children}</Shell></OnboardingProvider>;
+}
+
+function Shell({ title, children }: { title: string; children: ReactNode }) {
+  const onboarding = useOnboarding();
   const [path, setPath] = useState("");
   const [context, setContext] = useState<ResearchContext>({});
   const [email, setEmail] = useState("");
@@ -59,10 +68,11 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
       if (!(event.metaKey || event.ctrlKey)) return;
       if (event.key.toLowerCase() === "k") { event.preventDefault(); setPalette(true); }
       if (event.key.toLowerCase() === "b") { event.preventDefault(); setNavOpen(open => !open); }
+      if (event.key.toLowerCase() === "j") { event.preventDefault(); onboarding?.copilotOpen ? onboarding.closeCopilot() : onboarding?.openCopilot(); }
     }
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
-  }, []);
+  }, [onboarding]);
 
   useEffect(() => {
     if (!palette || records) return;
@@ -91,6 +101,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/onboarding.css" />
     <div className="app">
       <header className="top">
         <a className="logo" href={withContext("/", context)} aria-label="Home"><Logo /></a>
@@ -99,16 +110,18 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
         <div className="crumb"><b>{title}</b></div>
         <span className="sp" />
         <ContextChip context={context} />
-        <button className="search" onClick={() => setPalette(true)} aria-label="Open command palette">
+        <button className="search" data-tour-id="command-palette" onClick={() => setPalette(true)} aria-label="Open command palette">
           <span>Search pages, datasets, runs…</span><span className="kbd">⌘K</span>
         </button>
-        <span className="paper" title="No real-money trading. Simulated fills only.">PAPER MODE</span>
+        <button className="btn copilot-toggle" data-tour-id="copilot-button" aria-expanded={onboarding?.copilotOpen ?? false}
+          onClick={() => onboarding?.copilotOpen ? onboarding.closeCopilot() : onboarding?.openCopilot()} title="Copilot (⌘J)">? Copilot</button>
+        <span className="paper" data-tour-id="paper-badge" title="No real-money trading. Simulated fills only.">PAPER MODE</span>
         <span style={{ width: 10 }} />
         {email && <span className="mut" style={{ fontSize: 12 }} aria-label="Signed in as">{email}</span>}
         <button className="btn" style={{ margin: "0 10px" }} onClick={signOut}>Sign out</button>
       </header>
       <div className="body">
-        {navOpen && <nav className="ctx" aria-label="Workspace">
+        {navOpen && <nav className="ctx" aria-label="Workspace" data-tour-id="nav-rail">
           <div style={{ overflowY: "auto", paddingBottom: 12 }}>
             {pageGroups.map(group => <div key={group.label}>
               <div className="ctxs">{group.label}</div>
@@ -118,8 +131,12 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
           </div>
         </nav>}
         <div className="main" style={{ overflow: "auto" }}>{children}</div>
+        <CopilotPanel />
       </div>
       <footer className="status"><span style={{ padding: "0 12px" }}>Historical simulation · Paper only · Selection is kept in the page URL</span></footer>
+      <TourOverlay />
+      <Welcome />
+      {onboarding?.error && <p className="onboarding-error" role="status">Tutorials are unavailable right now: {onboarding.error}</p>}
       {palette && <>
         <div className="scrim" onClick={() => { setPalette(false); setQuery(""); }} />
         <div className="pal" role="dialog" aria-label="Command palette">

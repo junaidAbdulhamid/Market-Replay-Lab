@@ -5,8 +5,11 @@ import { e2e } from "../playwright.config";
 
 export const PASSWORD = "correct horse battery staple";
 
-/** Creates a fresh account through the sign-up page and returns its email. */
-export async function signUp(page: Page, prefix = "e2e") {
+/**
+ * Creates a fresh account through the sign-up page and returns its email. The first-visit welcome is
+ * dismissed through the API unless a test is about onboarding itself.
+ */
+export async function signUp(page: Page, prefix = "e2e", options: { welcome?: boolean } = {}) {
   const email = `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.test`;
   await page.goto("/signup");
   await page.getByLabel("Email").fill(email);
@@ -14,7 +17,17 @@ export async function signUp(page: Page, prefix = "e2e") {
   await page.getByLabel("Confirm password").fill(PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/$/);
+  if (!options.welcome) {
+    await dismissWelcome(page);
+    await page.reload();
+  }
   return email;
+}
+
+export async function dismissWelcome(page: Page) {
+  const { state } = await (await page.request.get("/api/lab/onboarding/state")).json();
+  const saved = await page.request.put("/api/lab/onboarding/state", { data: { ...state, introduced: true, welcome_dismissed: true } });
+  expect(saved.ok()).toBeTruthy();
 }
 
 /** Grants the account a labelled synthetic dataset and returns its id. */

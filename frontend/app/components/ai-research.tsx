@@ -101,8 +101,8 @@ export function AiResearch() {
   }
 
   const shell = (children: React.ReactNode) => <div className="engine-surface"><link rel="stylesheet" href="/engine-style" />
-    <main className="workspace ai-research" data-workspace="AI Research">
-      <div className="workspace-title"><div className="workspace-heading"><h1>AI Research</h1>
+    <main className="workspace ai-research" data-workspace="AI Research" data-tour-id="assistant-panel">
+      <div className="workspace-title"><div className="workspace-heading"><h1 data-tour-id="page-heading">AI Research</h1>
         <p>Ask Claude about your own backtests, orders, datasets and models. It reads your records through read-only tools,
           cites the runs it used, and can propose a backtest that runs only if you approve it.</p></div></div>
       {error && <p role="alert">{error}</p>}
@@ -152,7 +152,7 @@ export function AiResearch() {
       </>}
       <form className="assistant-form" onSubmit={send}>
         <label htmlFor="assistant-question">Question</label>
-        <textarea id="assistant-question" rows={3} maxLength={8000} value={text} onChange={e => setText(e.target.value)}
+        <textarea id="assistant-question" data-tour-id="assistant-input" rows={3} maxLength={8000} value={text} onChange={e => setText(e.target.value)}
           onKeyDown={e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit(); }}
           placeholder="Ask about your runs, orders, datasets or models" />
         <button className="primary" disabled={sending || !text.trim() || Boolean(conversation?.busy)}>{sending ? "Sending…" : "Send"}</button>

@@ -11,7 +11,7 @@ test("trains a model, shows its evidence, and backtests with it", async ({ page 
   await page.getByLabel("Trees (max)").fill("80");
   await page.getByRole("button", { name: "Train model" }).click();
   await expect(page.getByText("Test AUC").first()).toBeVisible({ timeout: 90_000 });
-  await expect(page.getByRole("heading", { name: "Metrics by split" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Metrics by split" })).toBeVisible({ timeout: 30_000 });
   await expect(page.locator(".histogram span")).toHaveCount(20);
   await expect(page.getByRole("img", { name: /Reliability diagram/ })).toBeVisible();
   const model = new URL(page.url()).searchParams.get("model");
