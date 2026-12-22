@@ -107,4 +107,10 @@ Verification:
 - Browser: 8 Chromium tests passed, and the optional distributed optimization test was skipped. They cover the full 17-step tutorial; the tour controls across pages and after a reload; recovery when a target is missing; the Copilot fallback; small viewports; and reset.
 - Copilot evaluation, built-in help mode: 24 of 24 cases passed. No forbidden content and no unregistered actions. The help topics were tuned on these same cases, so this result overstates how well it handles new questions.
 
-The evaluation against live Claude (billed) was not run.
+Evaluation against live Claude (billed, three runs on 2026-12-22):
+- **Run 1: 18 of 24 passed.** Five answers only described the offered buttons and did not explain anything. Separately, the Copilot dropped any text Claude wrote alongside its tool calls. That second bug is now fixed and has a regression test.
+- **Run 2: 18 of 24 passed.** A grader case had rejected a correct Paper Trading answer and was widened. The system prompt still did not say that the written reply must answer the question.
+- **Run 3: 22 of 24 passed,** after the prompt and the action-tool note were changed to require a written answer. Six answers came from the built-in help, because Claude ended its turn without any text. The 22 includes those six, so they are not Claude answers.
+- **Every run:** no forbidden content and no unregistered actions. Latency was about 6 s at p50, 8.7 s at p90 and up to 14 s.
+- **After run 3:** the Copilot now asks Claude once for the written answer when a turn ends empty. A unit test covers this. It has not been measured against live Claude.
+- **Caveat:** the prompt fix was checked against the same 24 cases, so the run 3 score may overstate quality on new questions.

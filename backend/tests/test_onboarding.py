@@ -226,10 +226,35 @@ class OnboardingDatabaseTests(unittest.TestCase):
         response = client.post("/api/v1/onboarding/copilot", json={"question": "hi", "context": {"page_id": "admin"}})
         self.assertEqual(response.status_code, 422)
 
+    def test_copilot_asks_once_for_a_written_answer_after_an_empty_turn(self):
+        fake = FakeClient([
+            Reply([tool("t1", "start_tour", {"tour_id": "tour-replay"})], "tool_use"),
+            Reply([]),
+            Reply([{"type": "text", "text": "Replay steps through a run event by event."}]),
+        ])
+        empty = FakeClient([Reply([tool("t1", "start_tour", {"tour_id": "tour-replay"})], "tool_use"), Reply([]), Reply([])])
+        ask = {"question": "What does this page do?", "context": {"page_id": "replay"}}
+        with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "test-placeholder"}):
+            try:
+                assistant._client = fake
+                body = signed_in_client(self.user).post("/api/v1/onboarding/copilot", json=ask).json()
+                assistant._client = empty
+                fallback = signed_in_client(self.user).post("/api/v1/onboarding/copilot", json=ask).json()
+            finally:
+                assistant._client = None
+        self.assertEqual((body["source"], body["answer"]), ("ai", "Replay steps through a run event by event."))
+        self.assertEqual(body["actions"], [{"type": "start_tour", "tour_id": "tour-replay"}])
+        retry = fake.requests[2]["messages"]
+        self.assertEqual(retry[-1]["content"][0]["type"], "tool_result")
+        self.assertEqual(retry[-1]["content"][-1], {"type": "text", "text": copilot.NUDGE})
+        self.assertEqual(retry[-2]["role"], "assistant")  # the empty turn is not sent back
+        self.assertEqual(len(empty.requests), 3)  # one retry, then the built-in help
+        self.assertEqual(fallback["source"], "guide")
+
     def test_copilot_tool_loop_offers_actions_and_scopes_experiments(self):
         run = jobs.submit(BacktestConfig(**self._tutorial_config()), self.user)
         fake = FakeClient([
-            Reply([tool("t1", "get_current_page_context", {}), tool("t2", "get_experiment_summary", {"experiment_id": run["id"]}),
+            Reply([{"type": "text", "text": "Your order filled at the ask."}, tool("t1", "get_current_page_context", {}), tool("t2", "get_experiment_summary", {"experiment_id": run["id"]}),
                    tool("t3", "start_tour", {"tour_id": "tour-replay"}), tool("t4", "highlight_element", {"target_id": "evil"})], "tool_use"),
             Reply([{"type": "text", "text": "Open Replay to see the fill."}]),
         ])
@@ -249,6 +274,8 @@ class OnboardingDatabaseTests(unittest.TestCase):
                 assistant._client = None
         self.assertEqual(body["source"], "ai")
         self.assertEqual(body["actions"], [{"type": "start_tour", "tour_id": "tour-replay"}])
+        # Text written alongside tool calls is part of the answer, not only the final round's text.
+        self.assertEqual(body["answer"], "Your order filled at the ask.\n\nOpen Replay to see the fill.")
         results = fake.requests[1]["messages"][-1]["content"]
         self.assertIn('"page"', results[0]["content"])
         self.assertIn(run["id"], results[1]["content"])
